@@ -1552,6 +1552,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 title = { Text("Edit metadata lagu") },
                 text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Perubahan disimpan ke metadata file musik. Android mungkin meminta izin akses.", color = Color.LightGray, fontSize = 12.sp)
+                    TextButton(onClick = { artworkPicker.launch(arrayOf("image/*")) }) {
+                        Icon(Icons.Default.Edit, null, tint = Accent)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (customArtworkUris.containsKey(track.id.toString())) "Ganti cover lagu" else "Pilih cover lagu", color = Accent)
+                    }
                     OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Judul") }, singleLine = true)
                     OutlinedTextField(value = editArtist, onValueChange = { editArtist = it }, label = { Text("Artis") }, singleLine = true)
                     OutlinedTextField(value = editAlbum, onValueChange = { editAlbum = it }, label = { Text("Album") }, singleLine = true)
