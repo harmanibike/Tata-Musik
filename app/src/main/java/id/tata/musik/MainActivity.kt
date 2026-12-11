@@ -327,7 +327,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     }
 
     fun playTrack(track: Track) {
-        playTrackList(tracks, track)
+        // Play only the currently displayed set (playlist, favorites, recent, group, or search results).
+        playTrackList(sortedTracks, track)
     }
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp)) {
@@ -405,12 +406,16 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 }
             }
             if (selectedPlaylist != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = { sortedTracks.firstOrNull()?.let { playTrackList(sortedTracks, it) } },
+                        enabled = sortedTracks.isNotEmpty()
+                    ) { Icon(Icons.Default.PlayArrow, null, tint = Accent); Text("Putar") }
                     TextButton(onClick = {
                         playlistNameDraft = selectedPlaylist.orEmpty()
                         showRenamePlaylist = true
                     }) { Text("Ubah nama", color = Accent) }
-                    TextButton(onClick = { showDeletePlaylist = true }) { Text("Hapus playlist", color = Color(0xFFFF7777)) }
+                    TextButton(onClick = { showDeletePlaylist = true }) { Text("Hapus", color = Color(0xFFFF7777)) }
                 }
             }
             if (librarySection == "Lagu" || selectedGroup != null) {
