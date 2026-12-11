@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
@@ -171,6 +172,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
     var showFullPlayer by remember { mutableStateOf(false) }
     var visualizerMode by remember { mutableStateOf(preferences.getString("visualizer_mode", "Vinyl") ?: "Vinyl") }
     var showVisualizerSettings by remember { mutableStateOf(false) }
+    var showAppSettings by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var queueRefresh by remember { mutableIntStateOf(0) }
     var showLyrics by remember { mutableStateOf(false) }
@@ -296,6 +298,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                 Text("Tata Musik", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Text("LOCAL PLAYER", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { showAppSettings = true }) {
+                    Icon(Icons.Default.Settings, contentDescription = "Pengaturan aplikasi", tint = Accent)
+                }
                 IconButton(onClick = onRescan) {
                     Icon(Icons.Default.Refresh, contentDescription = "Pindai ulang musik", tint = Accent)
                 }
@@ -579,6 +584,44 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                     }
                 }
             }
+        }
+        if (showAppSettings) {
+            AlertDialog(
+                onDismissRequest = { showAppSettings = false },
+                title = { Text("Pengaturan Tata Musik") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(
+                            Triple("Tampilan visualizer", "Pilih Vinyl, spektrum, atau Tata AI Circular Wave", "visualizer"),
+                            Triple("Equalizer & Bass Booster", "Atur karakter suara dan bass", "equalizer"),
+                            Triple("Tata 3D Audio", "Atur efek ruang suara virtual", "spatial"),
+                            Triple("Sleep Timer", "Atur waktu musik berhenti otomatis", "timer")
+                        ).forEach { item ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    showAppSettings = false
+                                    when (item.third) {
+                                        "visualizer" -> showVisualizerSettings = true
+                                        "equalizer" -> showEqualizer = true
+                                        "spatial" -> showSpatialAudio = true
+                                        "timer" -> showSleepTimer = true
+                                    }
+                                }.padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.first, fontWeight = FontWeight.SemiBold)
+                                    Text(item.second, color = Color.LightGray, fontSize = 11.sp)
+                                }
+                                Text("›", color = Accent, fontSize = 24.sp)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showAppSettings = false }) { Text("Tutup", color = Accent) }
+                }
+            )
         }
         if (showVisualizerSettings) {
             AlertDialog(
