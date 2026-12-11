@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -452,42 +453,32 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
             }
             currentTrack?.let { track ->
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp)
-                        .background(Color(0xFF293128), RoundedCornerShape(14.dp)).padding(12.dp),
+                    Modifier.fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 10.dp)
+                        .background(Color(0xFF293128), RoundedCornerShape(16.dp))
+                        .clickable { showFullPlayer = true }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TrackArtwork(track.albumArtUri, Modifier.size(42.dp), RoundedCornerShape(8.dp))
-                    Spacer(Modifier.width(10.dp))
+                    TrackArtwork(track.albumArtUri, Modifier.size(48.dp), RoundedCornerShape(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                        Text("PLAY NOW", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
-                    }
-                    IconButton(onClick = { showFullPlayer = true }) {
-                        Icon(Icons.Default.MusicNote, "Buka pemutar penuh", tint = Accent)
-                    }
-                    IconButton(onClick = { player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false) }) {
-                        Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) Accent else Color.LightGray)
-                    }
-                    IconButton(onClick = { player?.repeatMode = when (player?.repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
-                    } }) {
-                        Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else Accent)
-                    }
-                    IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
-                        Icon(Icons.Default.SkipPrevious, "Sebelumnya", tint = Color.White)
                     }
                     IconButton(onClick = {
                         if (player?.isPlaying == true) player.pause() else player?.play()
                     }) {
                         Icon(
                             if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            if (isPlaying) "Jeda" else "Putar", tint = Accent
+                            contentDescription = if (isPlaying) "Jeda" else "Putar",
+                            tint = Accent,
+                            modifier = Modifier.size(30.dp)
                         )
                     }
-                    IconButton(onClick = { player?.seekToNextMediaItem() }) {
-                        Icon(Icons.Default.SkipNext, "Berikutnya", tint = Color.White)
+                    IconButton(onClick = { showFullPlayer = true }) {
+                        Icon(Icons.Default.OpenInFull, contentDescription = "Buka pemutar penuh", tint = Color.White)
                     }
                 }
             }
