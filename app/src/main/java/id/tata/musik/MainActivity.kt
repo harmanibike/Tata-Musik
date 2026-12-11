@@ -632,7 +632,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 .clickable { selectedGroup = groupName }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TrackArtwork(groupTracks.firstOrNull()?.albumArtUri, Modifier.size(48.dp), RoundedCornerShape(8.dp))
+                            TrackArtwork(groupTracks.firstOrNull()?.let { artworkFor(it) }, Modifier.size(48.dp), RoundedCornerShape(8.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(groupName, maxLines = 1, fontWeight = FontWeight.SemiBold)
