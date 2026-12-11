@@ -17,6 +17,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
 import id.tata.musik.playback.MusicPlaybackService
+import id.tata.musik.playback.AudioSpectrum
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -988,6 +989,8 @@ private fun AudioVisualizer(
     artworkUri: android.net.Uri? = null,
     modifier: Modifier = Modifier
 ) {
+    val spectrum by AudioSpectrum.levels.collectAsState()
+    val hasLiveSpectrum = spectrum.any { it > 0.025f }
     val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "audio_visualizer")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -1011,7 +1014,8 @@ private fun AudioVisualizer(
             val points = ArrayList<androidx.compose.ui.geometry.Offset>(count + 1)
             for (i in 0..count) {
                 val angle = (i.toFloat() / count) * (2f * Math.PI.toFloat())
-                val pulse = if (isPlaying) {
+                val live = spectrum[i % spectrum.size]
+                val pulse = if (isPlaying && hasLiveSpectrum) live else if (isPlaying) {
                     kotlin.math.abs(kotlin.math.sin(i * 0.31f + phase * 6.28f)) * 0.58f +
                         kotlin.math.abs(kotlin.math.sin(i * 0.13f - phase * 4.2f)) * 0.42f
                 } else 0.12f
@@ -1034,7 +1038,7 @@ private fun AudioVisualizer(
             val count = 72
             for (i in 0 until count) {
                 val angle = (i.toFloat() / count) * (2f * Math.PI.toFloat())
-                val wave = if (isPlaying) (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(i * 0.41f + phase * 6.28f))) else 0.18f
+                val wave = if (isPlaying && hasLiveSpectrum) spectrum[i % spectrum.size] else if (isPlaying) (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(i * 0.41f + phase * 6.28f))) else 0.18f
                 val inner = baseRadius * 1.12f
                 val outer = inner + size.minDimension * 0.12f * wave
                 val start = androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(angle) * inner, center.y + kotlin.math.sin(angle) * inner)
@@ -1047,7 +1051,7 @@ private fun AudioVisualizer(
             val gap = 4.dp.toPx()
             val barWidth = (size.width - gap * (count - 1)) / count
             for (i in 0 until count) {
-                val wave = if (isPlaying) (0.12f + 0.88f * kotlin.math.abs(kotlin.math.sin(i * 0.57f + phase * 6.28f)) * (0.5f + 0.5f * kotlin.math.abs(kotlin.math.sin(i * 0.19f + phase * 3.14f)))) else 0.08f
+                val wave = if (isPlaying && hasLiveSpectrum) spectrum[(i * spectrum.size / count).coerceIn(0, spectrum.lastIndex)] else if (isPlaying) (0.12f + 0.88f * kotlin.math.abs(kotlin.math.sin(i * 0.57f + phase * 6.28f)) * (0.5f + 0.5f * kotlin.math.abs(kotlin.math.sin(i * 0.19f + phase * 3.14f)))) else 0.08f
                 val height = size.height * (0.12f + wave * 0.78f)
                 val left = i * (barWidth + gap)
                 drawRoundRect(
