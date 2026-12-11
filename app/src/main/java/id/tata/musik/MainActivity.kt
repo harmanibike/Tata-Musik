@@ -707,7 +707,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TrackArtwork(track.albumArtUri, Modifier.size(48.dp), RoundedCornerShape(10.dp))
+                    TrackArtwork(artworkFor(track), Modifier.size(48.dp), RoundedCornerShape(10.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("PLAY NOW", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -753,7 +753,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         }
                         Spacer(Modifier.height(10.dp))
                         when (visualizerMode) {
-                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(playerDiscSize))
+                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, artworkUri = currentTrack?.let { artworkFor(it) }, modifier = Modifier.size(playerDiscSize))
                             "Tata AI Circular Wave" -> AudioVisualizer(mode = "ai_wave", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(playerAiDiscSize))
                             "Spektrum Baris" -> AudioVisualizer(mode = "bars", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.fillMaxWidth().height(150.dp))
                             "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(playerDiscSize)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(210.dp))
@@ -1005,7 +1005,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                             .padding(horizontal = 8.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        TrackArtwork(track.albumArtUri, Modifier.size(38.dp), RoundedCornerShape(7.dp))
+                                        TrackArtwork(artworkFor(track), Modifier.size(38.dp), RoundedCornerShape(7.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(track.title, maxLines = 1, color = if (isCurrent) Accent else Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
