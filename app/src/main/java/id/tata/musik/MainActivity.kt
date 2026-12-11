@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -125,16 +127,25 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     }
     var currentTrack by remember { mutableStateOf<Track?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
+    var shuffleEnabled by remember { mutableStateOf(false) }
+    var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
 
     DisposableEffect(player, tracks) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { shuffleEnabled = shuffleModeEnabled }
+            override fun onRepeatModeChanged(newRepeatMode: Int) { repeatMode = newRepeatMode }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val uri = mediaItem?.localConfiguration?.uri
                 currentTrack = tracks.firstOrNull { it.uri == uri }
             }
         }
-        player?.addListener(listener)
+        player?.let {
+            shuffleEnabled = it.shuffleModeEnabled
+            repeatMode = it.repeatMode
+            isPlaying = it.isPlaying
+            it.addListener(listener)
+        }
         onDispose { player?.removeListener(listener) }
     }
 
@@ -245,7 +256,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
                         Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
                     }
-                    IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
+                    IconButton(onClick = { player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false) }) {\n                        Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) Accent else Color.LightGray)\n                    }\n                    IconButton(onClick = { player?.repeatMode = when (player?.repeatMode) {\n                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL\n                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE\n                        else -> Player.REPEAT_MODE_OFF\n                    } }) {\n                        Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else Accent)\n                    }\n                    IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
                         Icon(Icons.Default.SkipPrevious, "Sebelumnya", tint = Color.White)
                     }
                     IconButton(onClick = {
