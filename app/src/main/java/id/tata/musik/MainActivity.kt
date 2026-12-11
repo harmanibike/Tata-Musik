@@ -105,9 +105,13 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var currentTrack by remember { mutableStateOf<Track?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
 
-    DisposableEffect(player) {
+    DisposableEffect(player, tracks) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val uri = mediaItem?.localConfiguration?.uri
+                currentTrack = tracks.firstOrNull { it.uri == uri }
+            }
         }
         player?.addListener(listener)
         onDispose { player?.removeListener(listener) }
@@ -171,8 +175,12 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         Text("Izinkan akses audio atau tambahkan musik ke perangkat.", color = Color.LightGray, fontSize = 12.sp)
                     }
                 }
+            } else if (visibleTracks.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("Lagu tidak ditemukan", color = Color.LightGray)
+                }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(visibleTracks, key = { it.id }) { track ->
                         Row(
                             Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
