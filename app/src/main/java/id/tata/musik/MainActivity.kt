@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -23,6 +24,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.SkipNext
@@ -94,13 +98,30 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("tata_musik_preferences", android.content.Context.MODE_PRIVATE) }
+    var favorites by remember {
+        mutableStateOf(preferences.getStringSet("favorite_track_ids", emptySet()).orEmpty().toSet())
+    }
+    var showFavorites by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    val visibleTracks = remember(tracks, searchQuery) {
-        if (searchQuery.isBlank()) tracks else tracks.filter {
-            it.title.contains(searchQuery, ignoreCase = true) ||
-                it.artist.contains(searchQuery, ignoreCase = true) ||
-                it.album.contains(searchQuery, ignoreCase = true)
+    val visibleTracks = remember(tracks, searchQuery, showFavorites, favorites) {
+        tracks.filter { track ->
+            val matchesSearch = searchQuery.isBlank() ||
+                track.title.contains(searchQuery, ignoreCase = true) ||
+                track.artist.contains(searchQuery, ignoreCase = true) ||
+                track.album.contains(searchQuery, ignoreCase = true)
+            val matchesFavorite = !showFavorites || track.id.toString() in favorites
+            matchesSearch && matchesFavorite
         }
+    }
+
+    fun toggleFavorite(track: Track) {
+        val id = track.id.toString()
+        val updated = favorites.toMutableSet()
+        if (!updated.add(id)) updated.remove(id)
+        favorites = updated
+        preferences.edit().putStringSet("favorite_track_ids", updated).apply()
     }
     var currentTrack by remember { mutableStateOf<Track?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -166,6 +187,11 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 )
             )
             Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !showFavorites, onClick = { showFavorites = false }, label = { Text("Semua") })
+                FilterChip(selected = showFavorites, onClick = { showFavorites = true }, label = { Text("Favorit") }, leadingIcon = { Icon(Icons.Default.Favorite, null) })
+            }
+            Spacer(Modifier.height(8.dp))
             if (tracks.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -177,7 +203,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 }
             } else if (visibleTracks.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("Lagu tidak ditemukan", color = Color.LightGray)
+                    Text(if (showFavorites && searchQuery.isBlank()) "Belum ada lagu favorit" else "Lagu tidak ditemukan", color = Color.LightGray)
                 }
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,6 +220,13 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
                                 Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 12.sp)
+                            }
+                            IconButton(onClick = { toggleFavorite(track) }) {
+                                Icon(
+                                    if (track.id.toString() in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    contentDescription = "Favorit",
+                                    tint = if (track.id.toString() in favorites) Accent else Color.LightGray
+                                )
                             }
                             Icon(Icons.Default.PlayArrow, null, tint = Accent)
                         }
