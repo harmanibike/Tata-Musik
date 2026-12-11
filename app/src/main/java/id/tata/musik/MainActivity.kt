@@ -118,7 +118,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var showFavorites by remember { mutableStateOf(false) }
     var librarySection by remember { mutableStateOf("Lagu") }
     var selectedGroup by remember { mutableStateOf<String?>(null) }
-    var searchQuery by remember { mutableStateOf("")
+    var searchQuery by remember { mutableStateOf("") }
     var playlists by remember { mutableStateOf(loadPlaylists(preferences.getString("playlists_json", "{}"))) }
     var selectedPlaylist by remember { mutableStateOf<String?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
