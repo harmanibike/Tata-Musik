@@ -25,11 +25,10 @@ class MusicPlaybackService : MediaSessionService() {
             it.registerOnSharedPreferenceChangeListener(settingsListener)
         }
         try {
-            if (player.audioSessionId > 0) {
-                equalizer = Equalizer(0, player.audioSessionId)
-                bassBoost = BassBoost(0, player.audioSessionId)
-                applyAudioEffects()
-            }
+            // Session 0 uses the device output mix when the player has not created an audio track yet.
+            equalizer = Equalizer(0, player.audioSessionId)
+            bassBoost = BassBoost(0, player.audioSessionId)
+            applyAudioEffects()
         } catch (_: Exception) {
             releaseAudioEffects()
         }
