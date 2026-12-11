@@ -634,7 +634,7 @@ private fun TrackArtwork(
 private data class LyricLine(val timeMs: Long, val text: String)
 
 private fun parseLrc(raw: String): List<LyricLine> {
-    val timestamp = Regex("""\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\]""")
+    val timestamp = Regex("""\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]""")
     return raw.lineSequence().flatMap { line ->
         val matches = timestamp.findAll(line).toList()
         val text = timestamp.replace(line, "").trim()
