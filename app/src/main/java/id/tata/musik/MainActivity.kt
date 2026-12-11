@@ -143,6 +143,30 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var showFullPlayer by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
+    var savedLyrics by remember {
+        mutableStateOf(try {
+            val json = org.json.JSONObject(preferences.getString("lyrics_by_track", "{}") ?: "{}")
+            buildMap { val keys = json.keys(); while (keys.hasNext()) { val key = keys.next(); put(key, json.optString(key)) } }
+        } catch (_: Exception) { emptyMap() })
+    }
+    val lyricPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val track = currentTrack
+        if (uri != null && track != null) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (raw.isNotBlank()) {
+                    val updated = savedLyrics + (track.id.toString() to raw)
+                    savedLyrics = updated
+                    val json = org.json.JSONObject()
+                    updated.forEach { (key, value) -> json.put(key, value) }
+                    preferences.edit().putString("lyrics_by_track", json.toString()).apply()
+                }
+            } catch (_: Exception) { }
+        }
+    }
     var showEqualizer by remember { mutableStateOf(false) }
     var equalizerEnabled by remember { mutableStateOf(preferences.getBoolean("eq_enabled", false)) }
     var bassEnabled by remember { mutableStateOf(preferences.getBoolean("bass_enabled", false)) }
@@ -410,9 +434,52 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         TextButton(onClick = { showEqualizer = true }) {
                             Text("Equalizer & Bass Booster", color = Accent)
                         }
+                        TextButton(onClick = { showLyrics = true }) {
+                            Text("Lirik lagu", color = Accent)
+                        }
                     }
                 }
             }
+        }
+        if (showLyrics && currentTrack != null) {
+            val rawLyrics = savedLyrics[currentTrack!!.id.toString()]
+            val lyricLines = remember(rawLyrics) { parseLrc(rawLyrics.orEmpty()) }
+            val activeLine = lyricLines.indexOfLast { it.timeMs <= playbackPosition }.coerceAtLeast(0)
+            AlertDialog(
+                onDismissRequest = { showLyrics = false },
+                title = { Text("Lirik • ${currentTrack?.title.orEmpty()}", maxLines = 1) },
+                text = {
+                    Column(Modifier.fillMaxWidth()) {
+                        if (lyricLines.isEmpty()) {
+                            Text(
+                                if (rawLyrics.isNullOrBlank()) "Belum ada lirik untuk lagu ini. Pilih file .LRC dari penyimpanan." else "Format lirik belum berisi baris bertanda waktu.",
+                                color = Color.LightGray
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(lyricLines.size) { index ->
+                                    Text(
+                                        lyricLines[index].text,
+                                        color = if (index == activeLine) Accent else Color.LightGray,
+                                        fontSize = if (index == activeLine) 17.sp else 14.sp,
+                                        fontWeight = if (index == activeLine) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        TextButton(onClick = { lyricPicker.launch(arrayOf("text/*", "application/octet-stream")) }) {
+                            Text(if (rawLyrics.isNullOrBlank()) "Pilih file LRC" else "Ganti file LRC", color = Accent)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showLyrics = false }) { Text("Selesai", color = Accent) }
+                }
+            )
         }
         if (showEqualizer) {
             AlertDialog(
@@ -562,6 +629,22 @@ private fun TrackArtwork(
             )
         }
     }
+}
+
+private data class LyricLine(val timeMs: Long, val text: String)
+
+private fun parseLrc(raw: String): List<LyricLine> {
+    val timestamp = Regex("""\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\]""")
+    return raw.lineSequence().flatMap { line ->
+        val matches = timestamp.findAll(line).toList()
+        val text = timestamp.replace(line, "").trim()
+        matches.map { match ->
+            val minutes = match.groupValues[1].toLongOrNull() ?: 0L
+            val seconds = match.groupValues[2].toLongOrNull() ?: 0L
+            val fraction = match.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+            LyricLine((minutes * 60L + seconds) * 1000L + fraction, text)
+        }
+    }.filter { it.text.isNotBlank() }.sortedBy { it.timeMs }.toList()
 }
 
 private fun loadPlaylists(raw: String?): Map<String, Set<String>> {
