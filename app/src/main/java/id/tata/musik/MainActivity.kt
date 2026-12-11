@@ -660,7 +660,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 .clickable { playTrack(track) }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TrackArtwork(track.albumArtUri, Modifier.size(44.dp), RoundedCornerShape(8.dp))
+                            TrackArtwork(artworkFor(track), Modifier.size(44.dp), RoundedCornerShape(8.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
