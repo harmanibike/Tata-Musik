@@ -118,13 +118,14 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var showFavorites by remember { mutableStateOf(false) }
     var librarySection by remember { mutableStateOf("Lagu") }
     var selectedGroup by remember { mutableStateOf<String?>(null) }
+    var sortMode by remember { mutableStateOf(preferences.getString("sort_mode", "Judul") ?: "Judul") }
     var searchQuery by remember { mutableStateOf("") }
     var playlists by remember { mutableStateOf(loadPlaylists(preferences.getString("playlists_json", "{}"))) }
     var selectedPlaylist by remember { mutableStateOf<String?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var trackToAdd by remember { mutableStateOf<Track?>(null) }
-    val visibleTracks = remember(tracks, searchQuery, showFavorites, favorites, playlists, selectedPlaylist) {
+    val visibleTracks = remember(tracks, searchQuery, showFavorites, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
         tracks.filter { track ->
             val matchesSearch = searchQuery.isBlank() ||
                 track.title.contains(searchQuery, ignoreCase = true) ||
@@ -140,6 +141,15 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 else -> true
             }
             matchesSearch && matchesFavorite && matchesPlaylist && matchesGroup
+        }
+    }
+
+    val sortedTracks = remember(visibleTracks, sortMode) {
+        when (sortMode) {
+            "Artis" -> visibleTracks.sortedBy { it.artist.lowercase() + it.title.lowercase() }
+            "Album" -> visibleTracks.sortedBy { it.album.lowercase() + it.title.lowercase() }
+            "Durasi" -> visibleTracks.sortedByDescending { it.durationMs }
+            else -> visibleTracks.sortedBy { it.title.lowercase() }
         }
     }
 
@@ -327,6 +337,20 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                     }
                 }
             }
+            if (librarySection == "Lagu" || selectedGroup != null) {
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("Judul", "Artis", "Album", "Durasi")) { mode ->
+                        FilterChip(
+                            selected = sortMode == mode,
+                            onClick = {
+                                sortMode = mode
+                                preferences.edit().putString("sort_mode", mode).apply()
+                            },
+                            label = { Text(mode, fontSize = 11.sp) }
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             if (selectedGroup != null) {
                 TextButton(onClick = { selectedGroup = null }) { Text("← Kembali ke ${librarySection.lowercase()}", color = Accent) }
@@ -382,7 +406,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 }
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(visibleTracks, key = { it.id }) { track ->
+                    items(sortedTracks, key = { it.id }) { track ->
                         Row(
                             Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
                                 .clickable { playTrack(track) }.padding(12.dp),
