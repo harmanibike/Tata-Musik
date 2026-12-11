@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -120,6 +121,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: () -> Unit) {
     val context = LocalContext.current
+    val compactPlayer = LocalConfiguration.current.screenHeightDp < 760
+    val playerDiscSize = if (compactPlayer) 168.dp else 210.dp
+    val playerAiDiscSize = if (compactPlayer) 178.dp else 220.dp
     val preferences = remember { context.getSharedPreferences("tata_musik_preferences", android.content.Context.MODE_PRIVATE) }
     var favorites by remember {
         mutableStateOf(preferences.getStringSet("favorite_track_ids", emptySet()).orEmpty().toSet())
@@ -508,16 +512,16 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                         }
                         Spacer(Modifier.height(10.dp))
                         when (visualizerMode) {
-                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(210.dp))
-                            "Tata AI Circular Wave" -> AudioVisualizer(mode = "ai_wave", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(220.dp))
+                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(playerDiscSize))
+                            "Tata AI Circular Wave" -> AudioVisualizer(mode = "ai_wave", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(playerAiDiscSize))
                             "Spektrum Baris" -> AudioVisualizer(mode = "bars", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.fillMaxWidth().height(150.dp))
-                            "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(210.dp)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(210.dp))
-                            else -> VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = isPlaying, modifier = Modifier.size(210.dp))
+                            "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(playerDiscSize)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(210.dp))
+                            else -> VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = isPlaying, modifier = Modifier.size(playerDiscSize))
                         }
                         TextButton(onClick = { showVisualizerSettings = true }) {
                             Text("Tampilan: $visualizerMode  •  Ubah", color = Accent)
                         }
-                        Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(if (compactPlayer) 12.dp else 24.dp))
                         Text(currentTrack?.title.orEmpty(), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(currentTrack?.artist.orEmpty(), color = Color.LightGray, fontSize = 14.sp, maxLines = 1)
                         Spacer(Modifier.height(18.dp))
