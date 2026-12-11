@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -22,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -75,13 +80,7 @@ class MainActivity : ComponentActivity() {
                         tracks = LocalMusicRepository(this@MainActivity).loadTracks()
                     }
                 }
-                HomeScreen(tracks) { track ->
-                    mediaController?.let { player ->
-                        player.setMediaItem(MediaItem.fromUri(track.uri))
-                        player.prepare()
-                        player.play()
-                    }
-                }
+                HomeScreen(tracks, mediaController)
             }
         }
     }
@@ -94,8 +93,38 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(tracks: List<Track>, onPlay: (Track) -> Unit) {
+private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var selectedTab by remember { mutableStateOf("Lagu") }
+    var currentTrack by remember { mutableStateOf<Track?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+        }
+        player?.addListener(listener)
+        onDispose { player?.removeListener(listener) }
+    }
+
+    fun playTrack(track: Track) {
+        val index = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        val queue = tracks.map { item ->
+            MediaItem.Builder()
+                .setUri(item.uri)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(item.title)
+                        .setArtist(item.artist)
+                        .setAlbumTitle(item.album)
+                        .build()
+                )
+                .build()
+        }
+        player?.setMediaItems(queue, index, 0L)
+        player?.prepare()
+        player?.play()
+        currentTrack = track
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(22.dp))
@@ -147,6 +176,34 @@ private fun HomeScreen(tracks: List<Track>, onPlay: (Track) -> Unit) {
                             }
                             Icon(Icons.Default.PlayArrow, null, tint = Accent)
                         }
+                    }
+                }
+            }
+            currentTrack?.let { track ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp)
+                        .background(Color(0xFF293128), RoundedCornerShape(14.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                        Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
+                    }
+                    IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
+                        Icon(Icons.Default.SkipPrevious, "Sebelumnya", tint = Color.White)
+                    }
+                    IconButton(onClick = {
+                        if (player?.isPlaying == true) player.pause() else player?.play()
+                    }) {
+                        Icon(
+                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            if (isPlaying) "Jeda" else "Putar", tint = Accent
+                        )
+                    }
+                    IconButton(onClick = { player?.seekToNextMediaItem() }) {
+                        Icon(Icons.Default.SkipNext, "Berikutnya", tint = Color.White)
                     }
                 }
             }
