@@ -210,6 +210,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var showVisualizerSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var showSaveQueuePlaylist by remember { mutableStateOf(false) }
+    var queuePlaylistName by remember { mutableStateOf("") }
     var queueRefresh by remember { mutableIntStateOf(0) }
     var showLyrics by remember { mutableStateOf(false) }
     var savedLyrics by remember {
@@ -769,6 +771,15 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 text = {
                     Column(Modifier.fillMaxWidth()) {
                         Text("${queuedTracks.size} lagu dalam antrean", color = Color.LightGray, fontSize = 12.sp)
+                        if (queuedTracks.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    queuePlaylistName = ""
+                                    showSaveQueuePlaylist = true
+                                },
+                                modifier = Modifier.align(Alignment.End)
+                            ) { Text("Simpan sebagai playlist", color = Accent) }
+                        }
                         Spacer(Modifier.height(8.dp))
                         if (queuedTracks.isEmpty()) {
                             Text("Antrean masih kosong.", color = Color.LightGray)
@@ -813,6 +824,48 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 },
                 dismissButton = {
                     TextButton(onClick = { player?.clearMediaItems() }) { Text("Kosongkan antrean", color = Color(0xFFFF7777)) }
+                }
+            )
+        }
+
+        if (showSaveQueuePlaylist) {
+            val queuedIds = (0 until (player?.mediaItemCount ?: 0)).mapNotNull { index ->
+                val uri = player?.getMediaItemAt(index)?.localConfiguration?.uri
+                tracks.firstOrNull { it.uri == uri }?.id?.toString()
+            }.toSet()
+            AlertDialog(
+                onDismissRequest = { showSaveQueuePlaylist = false },
+                title = { Text("Simpan antrean sebagai playlist") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${queuedIds.size} lagu akan disimpan ke playlist baru.", color = Color.LightGray)
+                        OutlinedTextField(
+                            value = queuePlaylistName,
+                            onValueChange = { queuePlaylistName = it },
+                            singleLine = true,
+                            label = { Text("Nama playlist") }
+                        )
+                        if (playlists.keys.any { it.equals(queuePlaylistName.trim(), ignoreCase = true) } && queuePlaylistName.isNotBlank()) {
+                            Text("Nama playlist sudah digunakan.", color = Color(0xFFFF7777), fontSize = 12.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = queuedIds.isNotEmpty() && queuePlaylistName.isNotBlank() &&
+                            playlists.keys.none { it.equals(queuePlaylistName.trim(), ignoreCase = true) },
+                        onClick = {
+                            val name = queuePlaylistName.trim()
+                            playlists = playlists + (name to queuedIds)
+                            preferences.edit().putString("playlists_json", savePlaylists(playlists)).apply()
+                            selectedPlaylist = name
+                            showSaveQueuePlaylist = false
+                            showQueue = false
+                        }
+                    ) { Text("Simpan", color = Accent) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSaveQueuePlaylist = false }) { Text("Batal") }
                 }
             )
         }
