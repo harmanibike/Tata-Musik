@@ -37,6 +37,10 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
@@ -143,6 +147,8 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var showFullPlayer by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
+    var queueRefresh by remember { mutableIntStateOf(0) }
     var showLyrics by remember { mutableStateOf(false) }
     var savedLyrics by remember {
         mutableStateOf<Map<String, String>>(try {
@@ -217,6 +223,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { shuffleEnabled = shuffleModeEnabled }
             override fun onRepeatModeChanged(newRepeatMode: Int) { repeatMode = newRepeatMode }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { queueRefresh++ }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val uri = mediaItem?.localConfiguration?.uri
                 currentTrack = tracks.firstOrNull { it.uri == uri }
@@ -455,6 +462,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                             }
                         }
                         Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { showQueue = true }) {
+                            Text("Antrean lagu (${player?.mediaItemCount ?: 0})", color = Accent)
+                        }
                         TextButton(onClick = { showEqualizer = true }) {
                             Text("Equalizer & Bass Booster", color = Accent)
                         }
@@ -471,6 +481,69 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 }
             }
         }
+        if (showQueue) {
+            val queuedTracks = remember(player, tracks, queueRefresh) {
+                val activePlayer = player
+                if (activePlayer == null) emptyList()
+                else (0 until activePlayer.mediaItemCount).mapNotNull { index ->
+                    val uri = activePlayer.getMediaItemAt(index).localConfiguration?.uri
+                    tracks.firstOrNull { it.uri == uri }?.let { index to it }
+                }
+            }
+            AlertDialog(
+                onDismissRequest = { showQueue = false },
+                title = { Text("Antrean pemutaran") },
+                text = {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text("${queuedTracks.size} lagu dalam antrean", color = Color.LightGray, fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        if (queuedTracks.isEmpty()) {
+                            Text("Antrean masih kosong.", color = Color.LightGray)
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(queuedTracks, key = { it.first }) { (index, track) ->
+                                    val isCurrent = index == (player?.currentMediaItemIndex ?: -1)
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .background(if (isCurrent) Color(0xFF293128) else Background, RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TrackArtwork(track.albumArtUri, Modifier.size(38.dp), RoundedCornerShape(7.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(track.title, maxLines = 1, color = if (isCurrent) Accent else Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            Text(if (isCurrent) "Sedang diputar" else track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
+                                        }
+                                        IconButton(
+                                            onClick = { if (index > 0) player?.moveMediaItem(index, index - 1) },
+                                            enabled = index > 0
+                                        ) { Icon(Icons.Default.ArrowUpward, "Naik", tint = if (index > 0) Color.White else Color.DarkGray) }
+                                        IconButton(
+                                            onClick = { if (index < (player?.mediaItemCount ?: 0) - 1) player?.moveMediaItem(index, index + 1) },
+                                            enabled = index < (player?.mediaItemCount ?: 0) - 1
+                                        ) { Icon(Icons.Default.ArrowDownward, "Turun", tint = if (index < (player?.mediaItemCount ?: 0) - 1) Color.White else Color.DarkGray) }
+                                        IconButton(onClick = { player?.removeMediaItem(index) }) {
+                                            Icon(Icons.Default.Delete, "Hapus dari antrean", tint = Color(0xFFFF7777))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showQueue = false }) { Text("Selesai", color = Accent) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { player?.clearMediaItems() }) { Text("Kosongkan antrean", color = Color(0xFFFF7777)) }
+                }
+            )
+        }
+
         if (showLyrics && currentTrack != null) {
             val rawLyrics = savedLyrics[currentTrack!!.id.toString()]
             val lyricLines = remember(rawLyrics) { parseLrc(rawLyrics.orEmpty()) }
