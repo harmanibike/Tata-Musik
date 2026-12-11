@@ -296,8 +296,8 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
         playTrackList(tracks, track)
     }
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(22.dp))
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(30.dp))
                 Spacer(Modifier.width(8.dp))
@@ -493,7 +493,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                     color = SurfaceDark
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
