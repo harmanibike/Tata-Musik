@@ -396,12 +396,16 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onlyMusicF
                 TextButton(onClick = { selectedGroup = null }) { Text("← Kembali ke ${librarySection.lowercase()}", color = Accent) }
             }
             if (tracks.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(10.dp))
-                        Text("Belum ada lagu", fontWeight = FontWeight.SemiBold)
-                        Text("Izinkan akses audio atau tambahkan musik ke perangkat.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Belum ada lagu yang cocok", fontWeight = FontWeight.SemiBold)
+                        Text("Coba longgarkan batas ukuran atau durasi lagu.", color = Color.LightGray, fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { onApplyFilters(0, 0) }) {
+                            Text("Tampilkan semua ukuran dan durasi", color = Accent)
+                        }
                     }
                 }
             } else if (visibleTracks.isEmpty()) {
