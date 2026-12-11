@@ -150,8 +150,21 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     }
     var showFavorites by remember { mutableStateOf(false) }
     var showRecent by remember { mutableStateOf(false) }
+    var showMostPlayed by remember { mutableStateOf(false) }
     var recentTrackIds by remember {
         mutableStateOf(preferences.getString("recent_track_ids", "").orEmpty().split(",").filter { it.isNotBlank() })
+    }
+    var playCounts by remember {
+        mutableStateOf(try {
+            val json = org.json.JSONObject(preferences.getString("play_counts", "{}") ?: "{}")
+            buildMap<String, Int> {
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, json.optInt(key, 0))
+                }
+            }
+        } catch (_: Exception) { emptyMap() })
     }
     var librarySection by remember { mutableStateOf("Lagu") }
     var selectedGroup by remember { mutableStateOf<String?>(null) }
@@ -165,7 +178,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var playlistNameDraft by remember { mutableStateOf("") }
     var newPlaylistName by remember { mutableStateOf("") }
     var trackToAdd by remember { mutableStateOf<Track?>(null) }
-    val visibleTracks = remember(tracks, searchQuery, showFavorites, showRecent, recentTrackIds, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
+    val visibleTracks = remember(tracks, searchQuery, showFavorites, showRecent, showMostPlayed, playCounts, recentTrackIds, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
         tracks.filter { track ->
             val matchesSearch = searchQuery.isBlank() ||
                 track.title.contains(searchQuery, ignoreCase = true) ||
@@ -173,6 +186,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 track.album.contains(searchQuery, ignoreCase = true)
             val matchesFavorite = !showFavorites || track.id.toString() in favorites
             val matchesRecent = !showRecent || track.id.toString() in recentTrackIds
+            val matchesMostPlayed = !showMostPlayed || (playCounts[track.id.toString()] ?: 0) > 0
             val matchesPlaylist = selectedPlaylist == null ||
                 track.id.toString() in playlists[selectedPlaylist].orEmpty()
             val matchesGroup = selectedGroup == null || when (librarySection) {
@@ -181,12 +195,17 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 "Folder" -> track.folderPath == selectedGroup
                 else -> true
             }
-            matchesSearch && matchesFavorite && matchesRecent && matchesPlaylist && matchesGroup
+            matchesSearch && matchesFavorite && matchesRecent && matchesMostPlayed && matchesPlaylist && matchesGroup
         }
     }
 
-    val sortedTracks = remember(visibleTracks, sortMode) {
-        when (sortMode) {
+    val sortedTracks = remember(visibleTracks, sortMode, showMostPlayed, playCounts) {
+        if (showMostPlayed) {
+            visibleTracks.sortedWith(
+                compareByDescending<Track> { playCounts[it.id.toString()] ?: 0 }
+                    .thenBy { it.title.lowercase() }
+            )
+        } else when (sortMode) {
             "Artis" -> visibleTracks.sortedBy { it.artist.lowercase() + it.title.lowercase() }
             "Album" -> visibleTracks.sortedBy { it.album.lowercase() + it.title.lowercase() }
             "Durasi" -> visibleTracks.sortedByDescending { it.durationMs }
@@ -357,6 +376,12 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
         currentTrack = startTrack
         recentTrackIds = (listOf(startTrack.id.toString()) + recentTrackIds.filterNot { it == startTrack.id.toString() }).take(30)
         preferences.edit().putString("recent_track_ids", recentTrackIds.joinToString(",")).apply()
+        val startedId = startTrack.id.toString()
+        playCounts = playCounts.toMutableMap().apply { put(startedId, (get(startedId) ?: 0) + 1) }
+        val playCountsJson = org.json.JSONObject().apply {
+            playCounts.forEach { (id, count) -> put(id, count) }
+        }
+        preferences.edit().putString("play_counts", playCountsJson.toString()).apply()
         // Open the full Now Playing screen immediately when playback starts.
         showFullPlayer = true
     }
@@ -423,12 +448,40 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = !showFavorites && !showRecent && selectedPlaylist == null, onClick = { showFavorites = false; showRecent = false; selectedPlaylist = null }, label = { Text("Semua") })
-                FilterChip(selected = showFavorites, onClick = { showFavorites = true; showRecent = false; selectedPlaylist = null }, label = { Text("Favorit") }, leadingIcon = { Icon(Icons.Default.Favorite, null) })
-                FilterChip(selected = showRecent, onClick = { showRecent = true; showFavorites = false; selectedPlaylist = null }, label = { Text("Terakhir diputar") })
-                IconButton(onClick = { newPlaylistName = ""; showCreatePlaylist = true }) {
-                    Icon(Icons.Default.PlaylistAdd, "Buat playlist", tint = Accent)
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                item {
+                    FilterChip(
+                        selected = !showFavorites && !showRecent && !showMostPlayed && selectedPlaylist == null,
+                        onClick = { showFavorites = false; showRecent = false; showMostPlayed = false; selectedPlaylist = null },
+                        label = { Text("Semua") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = showFavorites,
+                        onClick = { showFavorites = true; showRecent = false; showMostPlayed = false; selectedPlaylist = null },
+                        label = { Text("Favorit") },
+                        leadingIcon = { Icon(Icons.Default.Favorite, null) }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = showRecent,
+                        onClick = { showRecent = true; showFavorites = false; showMostPlayed = false; selectedPlaylist = null },
+                        label = { Text("Terakhir diputar") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = showMostPlayed,
+                        onClick = { showMostPlayed = true; showFavorites = false; showRecent = false; selectedPlaylist = null },
+                        label = { Text("Sering diputar") }
+                    )
+                }
+                item {
+                    IconButton(onClick = { newPlaylistName = ""; showCreatePlaylist = true }) {
+                        Icon(Icons.Default.PlaylistAdd, "Buat playlist", tint = Accent)
+                    }
                 }
             }
             if (playlists.isNotEmpty()) {
