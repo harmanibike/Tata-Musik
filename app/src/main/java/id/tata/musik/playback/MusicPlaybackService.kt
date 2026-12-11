@@ -4,7 +4,10 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import android.media.audiofx.Visualizer
+import android.app.PendingIntent
+import android.content.Intent
 import android.content.SharedPreferences
+import androidx.media3.common.AudioAttributes
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.session.MediaSession
@@ -38,7 +41,19 @@ class MusicPlaybackService : MediaSessionService() {
         super.onCreate()
         val exoPlayer = ExoPlayer.Builder(this).build()
         player = exoPlayer
-        mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        exoPlayer.setAudioAttributes(AudioAttributes.DEFAULT, true)
+        val openAppIntent = Intent(this, id.tata.musik.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val sessionActivity = PendingIntent.getActivity(
+            this,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        mediaSession = MediaSession.Builder(this, exoPlayer)
+            .setSessionActivity(sessionActivity)
+            .build()
         exoPlayer.addAnalyticsListener(audioSessionListener)
         preferences = getSharedPreferences("tata_musik_preferences", MODE_PRIVATE).also {
             it.registerOnSharedPreferenceChangeListener(settingsListener)
