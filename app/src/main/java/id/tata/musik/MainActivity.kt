@@ -168,6 +168,10 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
         }
     }
     var showEqualizer by remember { mutableStateOf(false) }
+    var showSpatialAudio by remember { mutableStateOf(false) }
+    var spatialEnabled by remember { mutableStateOf(preferences.getBoolean("spatial_enabled", false)) }
+    var spatialStrength by remember { mutableFloatStateOf(preferences.getInt("spatial_strength", 450).toFloat()) }
+    var spatialProfile by remember { mutableStateOf(preferences.getString("spatial_profile", "Music") ?: "Music") }
     var equalizerEnabled by remember { mutableStateOf(preferences.getBoolean("eq_enabled", false)) }
     var bassEnabled by remember { mutableStateOf(preferences.getBoolean("bass_enabled", false)) }
     var bassStrength by remember { mutableFloatStateOf(preferences.getInt("bass_strength", 500).toFloat()) }
@@ -434,6 +438,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         TextButton(onClick = { showEqualizer = true }) {
                             Text("Equalizer & Bass Booster", color = Accent)
                         }
+                        TextButton(onClick = { showSpatialAudio = true }) {
+                            Text("Tata 3D Audio", color = Accent)
+                        }
                         TextButton(onClick = { showLyrics = true }) {
                             Text("Lirik lagu", color = Accent)
                         }
@@ -478,6 +485,75 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 },
                 confirmButton = {
                     TextButton(onClick = { showLyrics = false }) { Text("Selesai", color = Accent) }
+                }
+            )
+        }
+
+        if (showSpatialAudio) {
+            AlertDialog(
+                onDismissRequest = { showSpatialAudio = false },
+                title = { Text("Tata 3D Audio") },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Virtual surround untuk memberi kesan ruang suara lebih luas.", color = Color.LightGray, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("3D Virtual Surround", fontWeight = FontWeight.SemiBold)
+                                Text("Efek bergantung dukungan perangkat", color = Color.LightGray, fontSize = 11.sp)
+                            }
+                            Switch(
+                                checked = spatialEnabled,
+                                onCheckedChange = {
+                                    spatialEnabled = it
+                                    preferences.edit().putBoolean("spatial_enabled", it).apply()
+                                }
+                            )
+                        }
+                        Text("Profil suara", fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Music", "Cinema", "Wide", "Vocal").forEach { profile ->
+                                FilterChip(
+                                    selected = spatialProfile == profile,
+                                    onClick = {
+                                        spatialProfile = profile
+                                        val strength = when (profile) {
+                                            "Cinema" -> 700
+                                            "Wide" -> 900
+                                            "Vocal" -> 250
+                                            else -> 450
+                                        }
+                                        spatialStrength = strength.toFloat()
+                                        preferences.edit()
+                                            .putString("spatial_profile", profile)
+                                            .putInt("spatial_strength", strength)
+                                            .apply()
+                                    },
+                                    label = { Text(profile, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        Text("Lebar ruang: ${spatialStrength.toInt()} / 1000", fontSize = 12.sp)
+                        Slider(
+                            value = spatialStrength,
+                            onValueChange = {
+                                spatialStrength = it
+                                preferences.edit().putInt("spatial_strength", it.toInt()).apply()
+                            },
+                            valueRange = 0f..1000f,
+                            enabled = spatialEnabled
+                        )
+                        Text(
+                            "Tata 3D Audio memakai efek Virtualizer Android. Hasilnya berbeda menurut HP dan headset; efek dapat tidak tersedia pada perangkat tertentu.",
+                            color = Color.LightGray,
+                            fontSize = 11.sp
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSpatialAudio = false }) { Text("Selesai", color = Accent) }
                 }
             )
         }
