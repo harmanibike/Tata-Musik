@@ -145,10 +145,16 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var showFullPlayer by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var savedLyrics by remember {
-        mutableStateOf(try {
+        mutableStateOf<Map<String, String>>(try {
             val json = org.json.JSONObject(preferences.getString("lyrics_by_track", "{}") ?: "{}")
-            buildMap { val keys = json.keys(); while (keys.hasNext()) { val key = keys.next(); put(key, json.optString(key)) } }
-        } catch (_: Exception) { emptyMap() })
+            buildMap<String, String> {
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, json.optString(key))
+                }
+            }
+        } catch (_: Exception) { emptyMap<String, String>() })
     }
     val lyricPicker = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
