@@ -505,6 +505,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                         Spacer(Modifier.height(20.dp))
                         when (visualizerMode) {
                             "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, modifier = Modifier.size(240.dp))
+                            "Tata AI Circular Wave" -> AudioVisualizer(mode = "ai_wave", isPlaying = isPlaying, modifier = Modifier.size(260.dp))
                             "Spektrum Baris" -> AudioVisualizer(mode = "bars", isPlaying = isPlaying, modifier = Modifier.fillMaxWidth().height(190.dp))
                             "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, modifier = Modifier.size(240.dp)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(240.dp))
                             else -> VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = isPlaying, modifier = Modifier.size(240.dp))
@@ -585,7 +586,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                 title = { Text("Tampilan visualizer") },
                 text = {
                     Column {
-                        listOf("Vinyl", "Spektrum Lingkaran", "Spektrum Baris", "Otomatis").forEach { mode ->
+                        listOf("Vinyl", "Spektrum Lingkaran", "Spektrum Baris", "Tata AI Circular Wave", "Otomatis").forEach { mode ->
                             Row(
                                 Modifier.fillMaxWidth().clickable {
                                     visualizerMode = mode
@@ -954,7 +955,31 @@ private fun AudioVisualizer(
     )
     androidx.compose.foundation.Canvas(modifier) {
         val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
-        if (mode == "circle") {
+        if (mode == "ai_wave") {
+            val baseRadius = size.minDimension * 0.29f
+            drawCircle(Color(0xFF101B1B), radius = baseRadius * 0.88f, center = center)
+            drawCircle(Color(0xFF20E6A0).copy(alpha = 0.35f), radius = baseRadius, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+            val count = 180
+            val points = ArrayList<androidx.compose.ui.geometry.Offset>(count + 1)
+            for (i in 0..count) {
+                val angle = (i.toFloat() / count) * (2f * Math.PI.toFloat())
+                val pulse = if (isPlaying) {
+                    kotlin.math.abs(kotlin.math.sin(i * 0.31f + phase * 6.28f)) * 0.58f +
+                        kotlin.math.abs(kotlin.math.sin(i * 0.13f - phase * 4.2f)) * 0.42f
+                } else 0.12f
+                val radius = baseRadius + size.minDimension * 0.13f * pulse
+                points.add(androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(angle) * radius, center.y + kotlin.math.sin(angle) * radius))
+            }
+            for (i in 0 until count) {
+                val color = when (i % 3) {
+                    0 -> Color(0xFF35F5A1)
+                    1 -> Color(0xFF35D9F5)
+                    else -> Color(0xFF658BFF)
+                }
+                drawLine(color.copy(alpha = 0.72f), points[i], points[i + 1], strokeWidth = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+            drawCircle(Color(0xFF35F5A1).copy(alpha = 0.8f), radius = 3.dp.toPx(), center = center)
+        } else if (mode == "circle") {
             val baseRadius = size.minDimension * 0.29f
             drawCircle(Color(0xFF202820), radius = baseRadius, center = center)
             drawCircle(Accent.copy(alpha = 0.65f), radius = baseRadius * 0.78f, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
