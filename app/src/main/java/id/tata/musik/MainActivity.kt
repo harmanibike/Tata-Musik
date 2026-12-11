@@ -185,6 +185,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var favorites by remember {
         mutableStateOf(preferences.getStringSet("favorite_track_ids", emptySet()).orEmpty().toSet())
     }
+    var editingTrack by remember { mutableStateOf<Track?>(null) }
     var customArtworkUris by remember {
         mutableStateOf(
             try {
@@ -231,7 +232,6 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var playlistNameDraft by remember { mutableStateOf("") }
     var newPlaylistName by remember { mutableStateOf("") }
     var trackToAdd by remember { mutableStateOf<Track?>(null) }
-    var editingTrack by remember { mutableStateOf<Track?>(null) }
     var editTitle by remember { mutableStateOf("") }
     var editArtist by remember { mutableStateOf("") }
     var editAlbum by remember { mutableStateOf("") }
