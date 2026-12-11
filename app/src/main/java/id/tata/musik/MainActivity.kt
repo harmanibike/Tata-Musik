@@ -25,6 +25,7 @@ import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Close
@@ -497,23 +499,26 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                     color = SurfaceDark
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(22.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("SEDANG DIPUTAR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
+                            IconButton(onClick = { showAppSettings = true }) {
+                                Icon(Icons.Default.Settings, "Pengaturan", tint = Accent)
+                            }
                             IconButton(onClick = { showFullPlayer = false }) {
                                 Icon(Icons.Default.Close, "Tutup", tint = Color.White)
                             }
                         }
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(10.dp))
                         when (visualizerMode) {
-                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, modifier = Modifier.size(240.dp))
-                            "Tata AI Circular Wave" -> AudioVisualizer(mode = "ai_wave", isPlaying = isPlaying, modifier = Modifier.size(260.dp))
-                            "Spektrum Baris" -> AudioVisualizer(mode = "bars", isPlaying = isPlaying, modifier = Modifier.fillMaxWidth().height(190.dp))
-                            "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, modifier = Modifier.size(240.dp)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(240.dp))
-                            else -> VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = isPlaying, modifier = Modifier.size(240.dp))
+                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, modifier = Modifier.size(210.dp))
+                            "Tata AI Circular Wave" -> AudioVisualizer(mode = "ai_wave", isPlaying = isPlaying, modifier = Modifier.size(220.dp))
+                            "Spektrum Baris" -> AudioVisualizer(mode = "bars", isPlaying = isPlaying, modifier = Modifier.fillMaxWidth().height(150.dp))
+                            "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, modifier = Modifier.size(210.dp)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(210.dp))
+                            else -> VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = isPlaying, modifier = Modifier.size(210.dp))
                         }
                         TextButton(onClick = { showVisualizerSettings = true }) {
                             Text("Tampilan: $visualizerMode  •  Ubah", color = Accent)
