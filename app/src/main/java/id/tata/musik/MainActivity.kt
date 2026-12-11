@@ -253,6 +253,15 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var equalizerEnabled by remember { mutableStateOf(preferences.getBoolean("eq_enabled", false)) }
     var bassEnabled by remember { mutableStateOf(preferences.getBoolean("bass_enabled", false)) }
     var bassStrength by remember { mutableFloatStateOf(preferences.getInt("bass_strength", 500).toFloat()) }
+    var selectedAudioPreset by remember { mutableStateOf(preferences.getString("audio_preset", "Manual") ?: "Manual") }
+    val audioPresets = listOf(
+        Triple("Seimbang", listOf(0, 0, 0, 0, 0), 0),
+        Triple("Bass", listOf(700, 400, 100, -100, 100), 750),
+        Triple("Pop", listOf(300, 200, 500, 200, -100), 450),
+        Triple("Rock", listOf(500, 250, -100, 350, 600), 550),
+        Triple("Vokal", listOf(-300, -100, 500, 650, 300), 250),
+        Triple("Treble", listOf(-300, -100, 0, 500, 700), 200)
+    )
     val equalizerBands = remember {
         mutableStateListOf<Float>().apply {
             repeat(5) { index -> add(preferences.getInt("eq_band_$index", 0).toFloat()) }
@@ -1021,6 +1030,37 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Text("Preset suara", fontWeight = FontWeight.SemiBold)
+                        Text("Pilih contoh suara, lalu sesuaikan slider sesuai headset atau speaker.", color = Color.LightGray, fontSize = 11.sp)
+                        audioPresets.chunked(3).forEach { presetRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                presetRow.forEach { preset ->
+                                    FilterChip(
+                                        selected = selectedAudioPreset == preset.first,
+                                        onClick = {
+                                            selectedAudioPreset = preset.first
+                                            equalizerEnabled = true
+                                            bassEnabled = preset.third > 0
+                                            bassStrength = preset.third.toFloat()
+                                            preset.second.forEachIndexed { index, value ->
+                                                equalizerBands[index] = value.toFloat()
+                                                preferences.edit().putInt("eq_band_$index", value).apply()
+                                            }
+                                            preferences.edit()
+                                                .putBoolean("eq_enabled", true)
+                                                .putBoolean("bass_enabled", bassEnabled)
+                                                .putInt("bass_strength", preset.third)
+                                                .putString("audio_preset", preset.first)
+                                                .apply()
+                                        },
+                                        label = { Text(preset.first, fontSize = 11.sp) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(3 - presetRow.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                        Text("Aktif: $selectedAudioPreset", color = Accent, fontSize = 11.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Equalizer 5-band", fontWeight = FontWeight.SemiBold)
@@ -1030,7 +1070,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 checked = equalizerEnabled,
                                 onCheckedChange = {
                                     equalizerEnabled = it
-                                    preferences.edit().putBoolean("eq_enabled", it).apply()
+                                    selectedAudioPreset = "Manual"
+                                    preferences.edit().putBoolean("eq_enabled", it).putString("audio_preset", "Manual").apply()
                                 }
                             )
                         }
@@ -1045,7 +1086,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                     value = gain,
                                     onValueChange = { value ->
                                         equalizerBands[index] = value
-                                        preferences.edit().putInt("eq_band_$index", value.toInt()).apply()
+                                        selectedAudioPreset = "Manual"
+                                        preferences.edit().putInt("eq_band_$index", value.toInt()).putString("audio_preset", "Manual").apply()
                                     },
                                     valueRange = -1500f..1500f,
                                     enabled = equalizerEnabled
@@ -1062,7 +1104,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 checked = bassEnabled,
                                 onCheckedChange = {
                                     bassEnabled = it
-                                    preferences.edit().putBoolean("bass_enabled", it).apply()
+                                    selectedAudioPreset = "Manual"
+                                    preferences.edit().putBoolean("bass_enabled", it).putString("audio_preset", "Manual").apply()
                                 }
                             )
                         }
@@ -1071,7 +1114,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             value = bassStrength,
                             onValueChange = {
                                 bassStrength = it
-                                preferences.edit().putInt("bass_strength", it.toInt()).apply()
+                                selectedAudioPreset = "Manual"
+                                preferences.edit().putInt("bass_strength", it.toInt()).putString("audio_preset", "Manual").apply()
                             },
                             valueRange = 0f..1000f,
                             enabled = bassEnabled
