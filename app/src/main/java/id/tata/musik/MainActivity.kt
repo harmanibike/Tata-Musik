@@ -1,0 +1,129 @@
+package id.tata.musik
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.tata.musik.data.LocalMusicRepository
+import id.tata.musik.data.Track
+
+private val Background = Color(0xFF101210)
+private val SurfaceDark = Color(0xFF1B201C)
+private val Accent = Color(0xFFB8F34A)
+
+class MainActivity : ComponentActivity() {
+    private var refreshLibrary by mutableIntStateOf(0)
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { refreshLibrary++ }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+            else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            permissionLauncher.launch(permission)
+        }
+        setContent {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Accent,
+                    background = Background,
+                    surface = SurfaceDark,
+                    onPrimary = Color.Black,
+                    onBackground = Color.White,
+                    onSurface = Color.White
+                )
+            ) {
+                var tracks by remember { mutableStateOf(emptyList<Track>()) }
+                LaunchedEffect(refreshLibrary) {
+                    if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+                        tracks = LocalMusicRepository(this@MainActivity).loadTracks()
+                    }
+                }
+                HomeScreen(tracks)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(tracks: List<Track>) {
+    var selectedTab by remember { mutableStateOf("Lagu") }
+    Surface(modifier = Modifier.fillMaxSize(), color = Background) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(22.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Tata Musik", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("LOCAL PLAYER", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("Musik di perangkat", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("${tracks.size} lagu ditemukan", color = Color.LightGray, fontSize = 13.sp)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Lagu", "Album", "Artis").forEach { tab ->
+                    FilterChip(
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
+                        label = { Text(tab) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (tracks.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(48.dp))
+                        Spacer(Modifier.height(10.dp))
+                        Text("Belum ada lagu", fontWeight = FontWeight.SemiBold)
+                        Text("Izinkan akses audio atau tambahkan musik ke perangkat.", color = Color.LightGray, fontSize = 12.sp)
+                    }
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(tracks, key = { it.id }) { track ->
+                        Row(
+                            Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
+                                .clickable { }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(44.dp).background(Color(0xFF293128), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.MusicNote, null, tint = Accent)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                                Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 12.sp)
+                            }
+                            Icon(Icons.Default.PlayArrow, null, tint = Accent)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
