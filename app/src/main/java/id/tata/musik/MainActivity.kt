@@ -103,15 +103,23 @@ class MainActivity : ComponentActivity() {
             ) {
                 val libraryPrefs = getSharedPreferences("tata_musik_preferences", MODE_PRIVATE)
                 var onlyMusicFiles by remember { mutableStateOf(libraryPrefs.getBoolean("only_music_files", true)) }
+                var minimumSizeKB by remember { mutableIntStateOf(libraryPrefs.getInt("minimum_size_kb", 500)) }
+                var minimumDurationMinutes by remember { mutableIntStateOf(libraryPrefs.getInt("minimum_duration_minutes", 2)) }
                 var tracks by remember { mutableStateOf(emptyList<Track>()) }
-                LaunchedEffect(refreshLibrary, onlyMusicFiles) {
+                LaunchedEffect(refreshLibrary, onlyMusicFiles, minimumSizeKB, minimumDurationMinutes) {
                     if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
-                        tracks = LocalMusicRepository(this@MainActivity).loadTracks(onlyMusicFiles)
+                        tracks = LocalMusicRepository(this@MainActivity).loadTracks(onlyMusicFiles, minimumSizeKB, minimumDurationMinutes)
                     }
                 }
                 HomeScreen(tracks, mediaController, onlyMusicFiles, { enabled ->
                     onlyMusicFiles = enabled
                     libraryPrefs.edit().putBoolean("only_music_files", enabled).apply()
+                }, minimumSizeKB, { value ->
+                    minimumSizeKB = value
+                    libraryPrefs.edit().putInt("minimum_size_kb", value).apply()
+                }, minimumDurationMinutes, { value ->
+                    minimumDurationMinutes = value
+                    libraryPrefs.edit().putInt("minimum_duration_minutes", value).apply()
                 }) { refreshLibrary++ }
             }
         }
@@ -125,7 +133,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(tracks: List<Track>, player: MediaController?, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, onRescan: () -> Unit) {
+private fun HomeScreen(tracks: List<Track>, player: MediaController?, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, minimumSizeKB: Int, onMinimumSizeKBChange: (Int) -> Unit, minimumDurationMinutes: Int, onMinimumDurationChange: (Int) -> Unit, onRescan: () -> Unit) {
     val context = LocalContext.current
     val compactPlayer = LocalConfiguration.current.screenHeightDp < 760
     val playerDiscSize = if (compactPlayer) 168.dp else 210.dp
@@ -616,6 +624,11 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onlyMusicF
                                 }
                             )
                         }
+                        Text("Ukuran file minimum: \${if (minimumSizeKB == 0) "Bebas" else "$minimumSizeKB KB"}", color = Color.White, fontSize = 13.sp)
+                        androidx.compose.material3.Slider(value = minimumSizeKB.toFloat(), onValueChange = { onMinimumSizeKBChange((it / 100f).toInt() * 100) }, valueRange = 0f..2000f, steps = 19)
+                        Text("Durasi minimum: \${if (minimumDurationMinutes == 0) "Bebas" else "$minimumDurationMinutes menit"}", color = Color.White, fontSize = 13.sp)
+                        androidx.compose.material3.Slider(value = minimumDurationMinutes.toFloat(), onValueChange = { onMinimumDurationChange(it.toInt()) }, valueRange = 0f..5f, steps = 4)
+                        Text("Perubahan diterapkan saat pemindaian ulang. File asli tidak dihapus.", color = Color.Gray, fontSize = 11.sp)
                         listOf(
                             Triple("Tampilan visualizer", "Pilih Vinyl, spektrum, atau Tata AI Circular Wave", "visualizer"),
                             Triple("Equalizer & Bass Booster", "Atur karakter suara dan bass", "equalizer"),
