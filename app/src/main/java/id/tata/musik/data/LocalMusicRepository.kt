@@ -5,7 +5,7 @@ import android.content.Context
 import android.provider.MediaStore
 
 class LocalMusicRepository(private val context: Context) {
-    fun loadTracks(onlyMusicFiles: Boolean = true): List<Track> {
+    fun loadTracks(onlyMusicFiles: Boolean = true, minimumSizeKB: Int = 500, minimumDurationMinutes: Int = 2): List<Track> {
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val baseProjection = listOf(
             MediaStore.Audio.Media._ID,
@@ -17,14 +17,11 @@ class LocalMusicRepository(private val context: Context) {
         )
         val hasRelativePath = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
         val projection = (if (hasRelativePath) baseProjection + MediaStore.MediaColumns.RELATIVE_PATH else baseProjection).toTypedArray()
-        val minimumSizeBytes = 500L * 1024L
-        val minimumDurationMs = 2L * 60L * 1000L
-        val sizeColumn = MediaStore.MediaColumns.SIZE
-        val selection = if (onlyMusicFiles) {
-            "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND $sizeColumn >= $minimumSizeBytes AND ${MediaStore.Audio.Media.DURATION} >= $minimumDurationMs"
-        } else {
-            "$sizeColumn >= $minimumSizeBytes AND ${MediaStore.Audio.Media.DURATION} >= $minimumDurationMs"
-        }
+        val selectionParts = mutableListOf<String>()
+        if (onlyMusicFiles) selectionParts += "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        if (minimumSizeKB > 0) selectionParts += "${MediaStore.MediaColumns.SIZE} >= ${minimumSizeKB.toLong() * 1024L}"
+        if (minimumDurationMinutes > 0) selectionParts += "${MediaStore.Audio.Media.DURATION} >= ${minimumDurationMinutes.toLong() * 60_000L}"
+        val selection = selectionParts.takeIf { it.isNotEmpty() }?.joinToString(" AND ")
         val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
         val tracks = mutableListOf<Track>()
 
