@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.tata.musik.data.LibraryScanResult
 import id.tata.musik.data.LocalMusicRepository
 import id.tata.musik.data.Track
 
@@ -106,12 +107,15 @@ class MainActivity : ComponentActivity() {
                 var minimumSizeKB by remember { mutableIntStateOf(libraryPrefs.getInt("minimum_size_kb", 500)) }
                 var minimumDurationMinutes by remember { mutableIntStateOf(libraryPrefs.getInt("minimum_duration_minutes", 2)) }
                 var tracks by remember { mutableStateOf(emptyList<Track>()) }
+                var scanSummary by remember { mutableStateOf(LibraryScanResult()) }
                 LaunchedEffect(refreshLibrary, onlyMusicFiles, minimumSizeKB, minimumDurationMinutes) {
                     if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
-                        tracks = LocalMusicRepository(this@MainActivity).loadTracks(onlyMusicFiles, minimumSizeKB, minimumDurationMinutes)
+                        val result = LocalMusicRepository(this@MainActivity).scanLibrary(onlyMusicFiles, minimumSizeKB, minimumDurationMinutes)
+                        tracks = result.tracks
+                        scanSummary = result
                     }
                 }
-                HomeScreen(tracks, mediaController, onlyMusicFiles, { enabled ->
+                HomeScreen(tracks, scanSummary, mediaController, onlyMusicFiles, { enabled ->
                     onlyMusicFiles = enabled
                     libraryPrefs.edit().putBoolean("only_music_files", enabled).apply()
                     refreshLibrary++
@@ -133,7 +137,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(tracks: List<Track>, player: MediaController?, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, minimumSizeKB: Int, minimumDurationMinutes: Int, onApplyFilters: (Int, Int) -> Unit, onRescan: () -> Unit) {
+private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, player: MediaController?, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, minimumSizeKB: Int, minimumDurationMinutes: Int, onApplyFilters: (Int, Int) -> Unit, onRescan: () -> Unit) {
     val context = LocalContext.current
     val compactPlayer = LocalConfiguration.current.screenHeightDp < 760
     val playerDiscSize = if (compactPlayer) 168.dp else 210.dp
@@ -334,6 +338,18 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onlyMusicF
             Spacer(Modifier.height(24.dp))
             Text("Musik di perangkat", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("${tracks.size} lagu ditemukan", color = Color.LightGray, fontSize = 13.sp)
+            val excludedCount = scanSummary.excludedNonMusic + scanSummary.excludedBySize + scanSummary.excludedByDuration
+            if (excludedCount > 0) {
+                Text(
+                    "Tidak ditampilkan: " + listOfNotNull(
+                        scanSummary.excludedNonMusic.takeIf { it > 0 }?.let { "$it bukan file musik" },
+                        scanSummary.excludedBySize.takeIf { it > 0 }?.let { "$it ukuran terlalu kecil" },
+                        scanSummary.excludedByDuration.takeIf { it > 0 }?.let { "$it durasi terlalu pendek" }
+                    ).joinToString(" • "),
+                    color = Color(0xFFB8B8B8),
+                    fontSize = 11.sp
+                )
+            }
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = searchQuery,
