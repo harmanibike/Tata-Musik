@@ -498,11 +498,10 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                             }
                         }
                         Spacer(Modifier.height(20.dp))
-                        TrackArtwork(
-                            currentTrack?.albumArtUri,
-                            Modifier.fillMaxWidth().aspectRatio(1f),
-                            RoundedCornerShape(22.dp),
-                            fallbackIconSize = 104.dp
+                        VinylDisc(
+                            artworkUri = currentTrack?.albumArtUri,
+                            isPlaying = isPlaying,
+                            modifier = Modifier.size(240.dp)
                         )
                         Spacer(Modifier.height(24.dp))
                         Text(currentTrack?.title.orEmpty(), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -892,6 +891,72 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                     }
                 },
                 confirmButton = { TextButton(onClick = { trackToAdd = null }) { Text("Tutup") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun VinylDisc(
+    artworkUri: android.net.Uri?,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "vinyl_rotation")
+    val animatedRotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(
+                durationMillis = 7000,
+                easing = androidx.compose.animation.core.LinearEasing
+            )
+        ),
+        label = "vinyl_angle"
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { rotationZ = if (isPlaying) animatedRotation else 0f }
+            .background(Color(0xFF090B09), androidx.compose.foundation.shape.CircleShape)
+            .padding(7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension / 2f
+            drawCircle(Color(0xFF202420), radius = radius, center = center)
+            for (index in 1..18) {
+                val grooveRadius = radius * (0.42f + index * 0.027f)
+                drawCircle(
+                    color = if (index % 2 == 0) Color(0xFF343A34) else Color(0xFF151915),
+                    radius = grooveRadius,
+                    center = center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx())
+                )
+            }
+            drawCircle(Color(0xFF080908), radius = radius * 0.405f, center = center)
+        }
+        Box(
+            Modifier
+                .fillMaxSize(0.43f)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color(0xFF303830)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (artworkUri != null) {
+                AsyncImage(
+                    model = artworkUri,
+                    contentDescription = "Sampul album pada piringan",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Accent, modifier = Modifier.size(42.dp))
+            }
+            Box(
+                Modifier
+                    .size(9.dp)
+                    .background(Color(0xFFE4E7E1), androidx.compose.foundation.shape.CircleShape)
             )
         }
     }
