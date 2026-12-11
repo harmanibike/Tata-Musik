@@ -116,7 +116,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
         mutableStateOf(preferences.getStringSet("favorite_track_ids", emptySet()).orEmpty().toSet())
     }
     var showFavorites by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var librarySection by remember { mutableStateOf("Lagu") }
+    var selectedGroup by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("")
     var playlists by remember { mutableStateOf(loadPlaylists(preferences.getString("playlists_json", "{}"))) }
     var selectedPlaylist by remember { mutableStateOf<String?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
@@ -131,7 +133,13 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
             val matchesFavorite = !showFavorites || track.id.toString() in favorites
             val matchesPlaylist = selectedPlaylist == null ||
                 track.id.toString() in playlists[selectedPlaylist].orEmpty()
-            matchesSearch && matchesFavorite && matchesPlaylist
+            val matchesGroup = selectedGroup == null || when (librarySection) {
+                "Artis" -> track.artist == selectedGroup
+                "Album" -> track.album == selectedGroup
+                "Folder" -> track.folderPath == selectedGroup
+                else -> true
+            }
+            matchesSearch && matchesFavorite && matchesPlaylist && matchesGroup
         }
     }
 
@@ -288,6 +296,16 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 )
             )
             Spacer(Modifier.height(10.dp))
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("Lagu", "Artis", "Album", "Folder")) { section ->
+                    FilterChip(
+                        selected = librarySection == section,
+                        onClick = { librarySection = section; selectedGroup = null },
+                        label = { Text(section) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = !showFavorites && selectedPlaylist == null, onClick = { showFavorites = false; selectedPlaylist = null }, label = { Text("Semua") })
                 FilterChip(selected = showFavorites, onClick = { showFavorites = true; selectedPlaylist = null }, label = { Text("Favorit") }, leadingIcon = { Icon(Icons.Default.Favorite, null) })
@@ -305,6 +323,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 }
             }
             Spacer(Modifier.height(8.dp))
+            if (selectedGroup != null) {
+                TextButton(onClick = { selectedGroup = null }) { Text("← Kembali ke ${librarySection.lowercase()}", color = Accent) }
+            }
             if (tracks.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -317,6 +338,32 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
             } else if (visibleTracks.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(if (showFavorites && searchQuery.isBlank()) "Belum ada lagu favorit" else "Lagu tidak ditemukan", color = Color.LightGray)
+                }
+            } else if (librarySection != "Lagu" && selectedGroup == null) {
+                val groups = visibleTracks.groupBy { track ->
+                    when (librarySection) {
+                        "Artis" -> track.artist
+                        "Album" -> track.album
+                        else -> track.folderPath.ifBlank { "Folder tidak diketahui" }
+                    }
+                }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(groups.keys.toList(), key = { it }) { groupName ->
+                        val groupTracks = groups[groupName].orEmpty()
+                        Row(
+                            Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
+                                .clickable { selectedGroup = groupName }.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TrackArtwork(groupTracks.firstOrNull()?.albumArtUri, Modifier.size(48.dp), RoundedCornerShape(8.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(groupName, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                                Text("${groupTracks.size} lagu", color = Color.LightGray, fontSize = 12.sp)
+                            }
+                            Icon(Icons.Default.PlayArrow, null, tint = Accent)
+                        }
+                    }
                 }
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
