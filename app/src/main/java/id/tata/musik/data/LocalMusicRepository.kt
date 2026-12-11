@@ -17,7 +17,13 @@ class LocalMusicRepository(private val context: Context) {
         )
         val hasRelativePath = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
         val projection = (if (hasRelativePath) baseProjection + MediaStore.MediaColumns.RELATIVE_PATH else baseProjection).toTypedArray()
-        val selection = if (onlyMusicFiles) "${MediaStore.Audio.Media.IS_MUSIC} != 0" else null
+        val minimumSizeBytes = 500L * 1024L
+        val sizeColumn = MediaStore.MediaColumns.SIZE
+        val selection = if (onlyMusicFiles) {
+            "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND $sizeColumn >= $minimumSizeBytes"
+        } else {
+            "$sizeColumn >= $minimumSizeBytes"
+        }
         val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
         val tracks = mutableListOf<Track>()
 
