@@ -45,7 +45,7 @@ private val Accent = Color(0xFFB8F34A)
 class MainActivity : ComponentActivity() {
     private var refreshLibrary by mutableIntStateOf(0)
     private var controllerFuture: ListenableFuture<MediaController>? = null
-    private var mediaController: MediaController? = null
+    private var mediaController by mutableStateOf<MediaController?>(null)
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { refreshLibrary++ }
@@ -163,7 +163,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                     items(tracks, key = { it.id }) { track ->
                         Row(
                             Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
-                                .clickable { onPlay(track) }.padding(12.dp),
+                                .clickable { playTrack(track) }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(44.dp).background(Color(0xFF293128), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
