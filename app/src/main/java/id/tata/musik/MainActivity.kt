@@ -256,7 +256,17 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
                         Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
                     }
-                    IconButton(onClick = { player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false) }) {\n                        Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) Accent else Color.LightGray)\n                    }\n                    IconButton(onClick = { player?.repeatMode = when (player?.repeatMode) {\n                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL\n                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE\n                        else -> Player.REPEAT_MODE_OFF\n                    } }) {\n                        Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else Accent)\n                    }\n                    IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
+                    IconButton(onClick = { player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false) }) {
+                        Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) Accent else Color.LightGray)
+                    }
+                    IconButton(onClick = { player?.repeatMode = when (player?.repeatMode) {
+                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                        else -> Player.REPEAT_MODE_OFF
+                    } }) {
+                        Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else Accent)
+                    }
+                    IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
                         Icon(Icons.Default.SkipPrevious, "Sebelumnya", tint = Color.White)
                     }
                     IconButton(onClick = {
