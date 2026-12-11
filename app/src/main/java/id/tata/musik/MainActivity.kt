@@ -626,9 +626,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onlyMusicF
                                 }
                             )
                         }
-                        Text("Ukuran file minimum: ${if (draftMinimumSizeKB == 0) "Bebas" else "$minimumSizeKB KB"}", color = Color.White, fontSize = 13.sp)
+                        Text("Ukuran file minimum: ${if (draftMinimumSizeKB == 0) "Bebas" else "$draftMinimumSizeKB KB"}", color = Color.White, fontSize = 13.sp)
                         androidx.compose.material3.Slider(value = draftMinimumSizeKB.toFloat(), onValueChange = { draftMinimumSizeKB = (it / 100f).toInt() * 100 }, valueRange = 0f..2000f, steps = 19)
-                        Text("Durasi minimum: ${if (draftMinimumDurationMinutes == 0) "Bebas" else "$minimumDurationMinutes menit"}", color = Color.White, fontSize = 13.sp)
+                        Text("Durasi minimum: ${if (draftMinimumDurationMinutes == 0) "Bebas" else "$draftMinimumDurationMinutes menit"}", color = Color.White, fontSize = 13.sp)
                         androidx.compose.material3.Slider(value = draftMinimumDurationMinutes.toFloat(), onValueChange = { draftMinimumDurationMinutes = it.toInt() }, valueRange = 0f..5f, steps = 4)
                         Text("Perubahan diterapkan saat pemindaian ulang. File asli tidak dihapus.", color = Color.Gray, fontSize = 11.sp)
                         listOf(
