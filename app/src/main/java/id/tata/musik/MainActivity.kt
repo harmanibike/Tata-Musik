@@ -441,7 +441,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                             Column {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(bandNames[index], fontSize = 12.sp)
-                                    Text("${gain.toInt()} mB", color = Accent, fontSize = 12.sp)
+                                    Text("${"%.1f".format(gain / 100f)} dB", color = Accent, fontSize = 12.sp)
                                 }
                                 Slider(
                                     value = gain,
