@@ -2,6 +2,7 @@ package id.tata.musik.playback
 
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.media.audiofx.Virtualizer
 import android.content.SharedPreferences
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -11,6 +12,7 @@ class MusicPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
+    private var virtualizer: Virtualizer? = null
     private var preferences: SharedPreferences? = null
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -28,6 +30,7 @@ class MusicPlaybackService : MediaSessionService() {
             // Session 0 uses the device output mix when the player has not created an audio track yet.
             equalizer = Equalizer(0, player.audioSessionId)
             bassBoost = BassBoost(0, player.audioSessionId)
+            virtualizer = Virtualizer(0, player.audioSessionId)
             applyAudioEffects()
         } catch (_: Exception) {
             releaseAudioEffects()
@@ -56,6 +59,12 @@ class MusicPlaybackService : MediaSessionService() {
                 effect.setStrength(strength.toShort())
                 effect.enabled = enabled
             }
+            virtualizer?.let { effect ->
+                val enabled = prefs.getBoolean("spatial_enabled", false) && effect.strengthSupported
+                val strength = prefs.getInt("spatial_strength", 450).coerceIn(0, 1000)
+                effect.setStrength(strength.toShort())
+                effect.enabled = enabled
+            }
         } catch (_: Exception) {
             // Beberapa perangkat/ROM tidak menyediakan dukungan efek audio.
         }
@@ -64,8 +73,10 @@ class MusicPlaybackService : MediaSessionService() {
     private fun releaseAudioEffects() {
         try { equalizer?.release() } catch (_: Exception) { }
         try { bassBoost?.release() } catch (_: Exception) { }
+        try { virtualizer?.release() } catch (_: Exception) { }
         equalizer = null
         bassBoost = null
+        virtualizer = null
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
