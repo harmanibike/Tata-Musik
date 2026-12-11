@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
@@ -109,14 +110,21 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     }
     var showFavorites by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    val visibleTracks = remember(tracks, searchQuery, showFavorites, favorites) {
+    var playlists by remember { mutableStateOf(loadPlaylists(preferences.getString("playlists_json", "{}"))) }
+    var selectedPlaylist by remember { mutableStateOf<String?>(null) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
+    var trackToAdd by remember { mutableStateOf<Track?>(null) }
+    val visibleTracks = remember(tracks, searchQuery, showFavorites, favorites, playlists, selectedPlaylist) {
         tracks.filter { track ->
             val matchesSearch = searchQuery.isBlank() ||
                 track.title.contains(searchQuery, ignoreCase = true) ||
                 track.artist.contains(searchQuery, ignoreCase = true) ||
                 track.album.contains(searchQuery, ignoreCase = true)
             val matchesFavorite = !showFavorites || track.id.toString() in favorites
-            matchesSearch && matchesFavorite
+            val matchesPlaylist = selectedPlaylist == null ||
+                track.id.toString() in playlists[selectedPlaylist].orEmpty()
+            matchesSearch && matchesFavorite && matchesPlaylist
         }
     }
 
@@ -212,9 +220,21 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 )
             )
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !showFavorites, onClick = { showFavorites = false }, label = { Text("Semua") })
-                FilterChip(selected = showFavorites, onClick = { showFavorites = true }, label = { Text("Favorit") }, leadingIcon = { Icon(Icons.Default.Favorite, null) })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = !showFavorites && selectedPlaylist == null, onClick = { showFavorites = false; selectedPlaylist = null }, label = { Text("Semua") })
+                FilterChip(selected = showFavorites, onClick = { showFavorites = true; selectedPlaylist = null }, label = { Text("Favorit") }, leadingIcon = { Icon(Icons.Default.Favorite, null) })
+                IconButton(onClick = { newPlaylistName = ""; showCreatePlaylist = true }) {
+                    Icon(Icons.Default.PlaylistAdd, "Buat playlist", tint = Accent)
+                }
+            }
+            if (playlists.isNotEmpty()) {
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(playlists.keys.toList(), key = { it }) { name ->
+                        FilterChip(selected = selectedPlaylist == name,
+                            onClick = { selectedPlaylist = if (selectedPlaylist == name) null else name; showFavorites = false },
+                            label = { Text("$name (${playlists[name]?.size ?: 0})", maxLines = 1) })
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
             if (tracks.isEmpty()) {
@@ -245,6 +265,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
                                 Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 12.sp)
+                            }
+                            IconButton(onClick = { trackToAdd = track }) {
+                                Icon(Icons.Default.PlaylistAdd, "Tambah ke playlist", tint = Accent)
                             }
                             IconButton(onClick = { toggleFavorite(track) }) {
                                 Icon(
@@ -377,7 +400,69 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 }
             }
         }
+        if (showCreatePlaylist) {
+            AlertDialog(
+                onDismissRequest = { showCreatePlaylist = false },
+                title = { Text("Buat playlist") },
+                text = { OutlinedTextField(value = newPlaylistName, onValueChange = { newPlaylistName = it },
+                    singleLine = true, label = { Text("Nama playlist") }) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val name = newPlaylistName.trim()
+                        if (name.isNotEmpty() && !playlists.keys.any { it.equals(name, true) }) {
+                            playlists = playlists + (name to emptySet())
+                            preferences.edit().putString("playlists_json", savePlaylists(playlists)).apply()
+                        }
+                        showCreatePlaylist = false
+                    }) { Text("Simpan") }
+                },
+                dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Batal") } }
+            )
+        }
+        trackToAdd?.let { track ->
+            AlertDialog(
+                onDismissRequest = { trackToAdd = null },
+                title = { Text("Tambah ke playlist") },
+                text = {
+                    if (playlists.isEmpty()) Text("Belum ada playlist. Buat playlist melalui tombol +.")
+                    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        playlists.keys.forEach { name ->
+                            TextButton(onClick = {
+                                val updated = playlists.toMutableMap()
+                                updated[name] = updated[name].orEmpty() + track.id.toString()
+                                playlists = updated
+                                preferences.edit().putString("playlists_json", savePlaylists(playlists)).apply()
+                                trackToAdd = null
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("$name (${playlists[name]?.size ?: 0} lagu)")
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { trackToAdd = null }) { Text("Tutup") } }
+            )
+        }
     }
+}
+
+private fun loadPlaylists(raw: String?): Map<String, Set<String>> {
+    return try {
+        val root = org.json.JSONObject(raw ?: "{}")
+        buildMap {
+            val names = root.keys()
+            while (names.hasNext()) {
+                val name = names.next()
+                val ids = root.optJSONArray(name) ?: org.json.JSONArray()
+                put(name, buildSet { for (i in 0 until ids.length()) add(ids.optString(i)) })
+            }
+        }
+    } catch (_: Exception) { emptyMap() }
+}
+
+private fun savePlaylists(playlists: Map<String, Set<String>>): String {
+    val root = org.json.JSONObject()
+    playlists.forEach { (name, ids) -> root.put(name, org.json.JSONArray(ids.toList())) }
+    return root.toString()
 }
 
 private fun formatTime(milliseconds: Long): String {
