@@ -4,6 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.media3.common.MediaItem
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Executor
+import id.tata.musik.playback.MusicPlaybackService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +39,8 @@ private val Accent = Color(0xFFB8F34A)
 
 class MainActivity : ComponentActivity() {
     private var refreshLibrary by mutableIntStateOf(0)
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var mediaController: MediaController? = null
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { refreshLibrary++ }
@@ -43,6 +51,12 @@ class MainActivity : ComponentActivity() {
             else Manifest.permission.READ_EXTERNAL_STORAGE
         if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
             permissionLauncher.launch(permission)
+        }
+        val token = SessionToken(this, android.content.ComponentName(this, MusicPlaybackService::class.java))
+        controllerFuture = MediaController.Builder(this, token).buildAsync().also { future ->
+            future.addListener({
+                try { mediaController = future.get() } catch (_: Exception) { }
+            }, Executor { it.run() })
         }
         setContent {
             MaterialTheme(
@@ -61,14 +75,26 @@ class MainActivity : ComponentActivity() {
                         tracks = LocalMusicRepository(this@MainActivity).loadTracks()
                     }
                 }
-                HomeScreen(tracks)
+                HomeScreen(tracks) { track ->
+                    mediaController?.let { player ->
+                        player.setMediaItem(MediaItem.fromUri(track.uri))
+                        player.prepare()
+                        player.play()
+                    }
+                }
             }
         }
+    }
+
+    override fun onDestroy() {
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        mediaController = null
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun HomeScreen(tracks: List<Track>) {
+private fun HomeScreen(tracks: List<Track>, onPlay: (Track) -> Unit) {
     var selectedTab by remember { mutableStateOf("Lagu") }
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -108,7 +134,7 @@ private fun HomeScreen(tracks: List<Track>) {
                     items(tracks, key = { it.id }) { track ->
                         Row(
                             Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
-                                .clickable { }.padding(12.dp),
+                                .clickable { onPlay(track) }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(44.dp).background(Color(0xFF293128), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
