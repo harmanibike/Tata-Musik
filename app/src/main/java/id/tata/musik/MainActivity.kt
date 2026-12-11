@@ -515,10 +515,10 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                         }
                         Spacer(Modifier.height(10.dp))
                         when (visualizerMode) {
-                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, modifier = Modifier.size(210.dp))
-                            "Tata AI Circular Wave" -> AudioVisualizer(mode = "ai_wave", isPlaying = isPlaying, modifier = Modifier.size(220.dp))
-                            "Spektrum Baris" -> AudioVisualizer(mode = "bars", isPlaying = isPlaying, modifier = Modifier.fillMaxWidth().height(150.dp))
-                            "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, modifier = Modifier.size(210.dp)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(210.dp))
+                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(210.dp))
+                            "Tata AI Circular Wave" -> AudioVisualizer(mode = "ai_wave", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(220.dp))
+                            "Spektrum Baris" -> AudioVisualizer(mode = "bars", isPlaying = isPlaying, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.fillMaxWidth().height(150.dp))
+                            "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, artworkUri = currentTrack?.albumArtUri, modifier = Modifier.size(210.dp)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(210.dp))
                             else -> VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = isPlaying, modifier = Modifier.size(210.dp))
                         }
                         TextButton(onClick = { showVisualizerSettings = true }) {
@@ -988,6 +988,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
 private fun AudioVisualizer(
     mode: String,
     isPlaying: Boolean,
+    artworkUri: android.net.Uri? = null,
     modifier: Modifier = Modifier
 ) {
     val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "audio_visualizer")
@@ -1002,7 +1003,8 @@ private fun AudioVisualizer(
         ),
         label = "visualizer_phase"
     )
-    androidx.compose.foundation.Canvas(modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+      androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
         if (mode == "ai_wave") {
             val baseRadius = size.minDimension * 0.29f
@@ -1060,6 +1062,13 @@ private fun AudioVisualizer(
             }
         }
     }
+      if ((mode == "ai_wave" || mode == "circle") && artworkUri != null) {
+          AsyncImage(model = artworkUri, contentDescription = "Sampul album", contentScale = ContentScale.Crop, modifier = Modifier.size(82.dp).clip(androidx.compose.foundation.shape.CircleShape))
+      } else if (mode == "ai_wave" || mode == "circle") {
+          Icon(Icons.Default.MusicNote, contentDescription = "Musik", tint = Accent, modifier = Modifier.size(42.dp))
+      }
+    }
+
 }
 
 @Composable
