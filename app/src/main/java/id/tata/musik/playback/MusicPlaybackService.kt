@@ -61,30 +61,44 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
-
     private fun attachSpectrumVisualizer(audioSessionId: Int) {
         try {
             visualizer?.release()
             val effect = Visualizer(audioSessionId)
             effect.captureSize = Visualizer.getCaptureSizeRange()[1].coerceAtMost(1024)
             effect.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                override fun onWaveFormDataCapture(visualizer: Visualizer, waveform: ByteArray, samplingRate: Int) = Unit
+                override fun onWaveFormDataCapture(
+                    visualizer: Visualizer,
+                    waveform: ByteArray,
+                    samplingRate: Int
+                ) = Unit
 
-                override fun onFftDataCapture(visualizer: Visualizer, fft: ByteArray, samplingRate: Int, captureFlags: Int) {
+                override fun onFftDataCapture(
+                    visualizer: Visualizer,
+                    fft: ByteArray,
+                    samplingRate: Int
+                ) {
                     val binCount = fft.size / 2
                     if (binCount < 4) return
                     val next = MutableList(48) { band ->
-                        val start = (Math.pow((binCount - 1).toDouble(), band / 48.0).toInt()).coerceAtLeast(1)
-                        val end = Math.pow((binCount - 1).toDouble(), (band + 1) / 48.0).toInt().coerceAtLeast(start + 1)
+                        val start = (Math.pow((binCount - 1).toDouble(), band / 48.0).toInt())
+                            .coerceAtLeast(1)
+                        val end = Math.pow((binCount - 1).toDouble(), (band + 1) / 48.0)
+                            .toInt().coerceAtLeast(start + 1)
                         var peak = 0.0
                         for (bin in start until end.coerceAtMost(binCount)) {
                             val real = fft[bin * 2].toInt()
                             val imaginary = fft[bin * 2 + 1].toInt()
-                            val magnitude = kotlin.math.sqrt((real * real + imaginary * imaginary).toDouble())
+                            val magnitude = kotlin.math.sqrt(
+                                (real * real + imaginary * imaginary).toDouble()
+                            )
                             if (magnitude > peak) peak = magnitude
                         }
-                        val normalized = (kotlin.math.ln(1.0 + peak) / kotlin.math.ln(181.0)).toFloat().coerceIn(0f, 1f)
-                        (smoothedSpectrum[band] * 0.58f + normalized * 0.42f).coerceIn(0f, 1f)
+                        val normalized = (
+                            kotlin.math.ln(1.0 + peak) / kotlin.math.ln(181.0)
+                        ).toFloat().coerceIn(0f, 1f)
+                        (smoothedSpectrum[band] * 0.58f + normalized * 0.42f)
+                            .coerceIn(0f, 1f)
                     }
                     smoothedSpectrum = next
                     AudioSpectrum.publish(next)
