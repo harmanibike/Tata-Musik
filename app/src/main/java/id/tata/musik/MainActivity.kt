@@ -254,6 +254,21 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var bassEnabled by remember { mutableStateOf(preferences.getBoolean("bass_enabled", false)) }
     var bassStrength by remember { mutableFloatStateOf(preferences.getInt("bass_strength", 500).toFloat()) }
     var selectedAudioPreset by remember { mutableStateOf(preferences.getString("audio_preset", "Manual") ?: "Manual") }
+    var showSaveAudioPreset by remember { mutableStateOf(false) }
+    var customAudioPresetName by remember { mutableStateOf("") }
+    val customAudioPresets = remember {
+        mutableStateListOf<Triple<String, List<Int>, Int>>().apply {
+            try {
+                val saved = org.json.JSONArray(preferences.getString("custom_audio_presets", "[]") ?: "[]")
+                for (i in 0 until saved.length()) {
+                    val item = saved.getJSONObject(i)
+                    val bandsJson = item.getJSONArray("bands")
+                    val bands = (0 until bandsJson.length()).map { bandsJson.getInt(it) }
+                    if (bands.size == 5) add(Triple(item.getString("name"), bands, item.optInt("bass", 0)))
+                }
+            } catch (_: Exception) { }
+        }
+    }
     val audioPresets = listOf(
         Triple("Seimbang", listOf(0, 0, 0, 0, 0), 0),
         Triple("Bass", listOf(700, 400, 100, -100, 100), 750),
@@ -1060,6 +1075,35 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 repeat(3 - presetRow.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
+                        if (customAudioPresets.isNotEmpty()) {
+                            Text("Preset Saya", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            customAudioPresets.chunked(2).forEach { presetRow ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    presetRow.forEach { preset ->
+                                        FilterChip(
+                                            selected = selectedAudioPreset == preset.first,
+                                            onClick = {
+                                                selectedAudioPreset = preset.first
+                                                equalizerEnabled = true
+                                                bassEnabled = preset.third > 0
+                                                bassStrength = preset.third.toFloat()
+                                                preset.second.forEachIndexed { index, value ->
+                                                    equalizerBands[index] = value.toFloat()
+                                                    preferences.edit().putInt("eq_band_$index", value).apply()
+                                                }
+                                                preferences.edit().putBoolean("eq_enabled", true)
+                                                    .putBoolean("bass_enabled", bassEnabled)
+                                                    .putInt("bass_strength", preset.third)
+                                                    .putString("audio_preset", preset.first).apply()
+                                            },
+                                            label = { Text(preset.first, fontSize = 11.sp) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (presetRow.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
                         Text("Aktif: $selectedAudioPreset", color = Accent, fontSize = 11.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -1120,6 +1164,41 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             valueRange = 0f..1000f,
                             enabled = bassEnabled
                         )
+                        OutlinedButton(
+                            onClick = { showSaveAudioPreset = !showSaveAudioPreset },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (showSaveAudioPreset) "Batal simpan preset" else "Simpan setelan sebagai preset saya") }
+                        if (showSaveAudioPreset) {
+                            OutlinedTextField(
+                                value = customAudioPresetName,
+                                onValueChange = { customAudioPresetName = it },
+                                singleLine = true,
+                                label = { Text("Nama preset") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    val name = customAudioPresetName.trim()
+                                    if (name.isNotEmpty() && customAudioPresets.none { it.first.equals(name, ignoreCase = true) } &&
+                                        !audioPresets.any { it.first.equals(name, ignoreCase = true) }) {
+                                        val preset = Triple(name, equalizerBands.map { it.toInt() }, if (bassEnabled) bassStrength.toInt() else 0)
+                                        customAudioPresets.add(preset)
+                                        val json = org.json.JSONArray()
+                                        customAudioPresets.forEach { item ->
+                                            val bandsJson = org.json.JSONArray()
+                                            item.second.forEach { bandsJson.put(it) }
+                                            json.put(org.json.JSONObject().put("name", item.first).put("bands", bandsJson).put("bass", item.third))
+                                        }
+                                        preferences.edit().putString("custom_audio_presets", json.toString()).putString("audio_preset", name).apply()
+                                        selectedAudioPreset = name
+                                        customAudioPresetName = ""
+                                        showSaveAudioPreset = false
+                                    }
+                                },
+                                enabled = customAudioPresetName.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Simpan preset") }
+                        }
                         Text(
                             "Efek bergantung pada dukungan audio perangkat. Jika tidak didukung, musik tetap dapat diputar normal.",
                             color = Color.LightGray,
