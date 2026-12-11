@@ -7,7 +7,7 @@ import android.provider.MediaStore
 class LocalMusicRepository(private val context: Context) {
     fun loadTracks(): List<Track> {
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(
+        val baseProjection = listOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
@@ -15,6 +15,8 @@ class LocalMusicRepository(private val context: Context) {
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.DURATION
         )
+        val hasRelativePath = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+        val projection = (if (hasRelativePath) baseProjection + MediaStore.MediaColumns.RELATIVE_PATH else baseProjection).toTypedArray()
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
         val tracks = mutableListOf<Track>()
@@ -26,6 +28,7 @@ class LocalMusicRepository(private val context: Context) {
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val folderCol = if (hasRelativePath) cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH) else -1
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
                 tracks += Track(
@@ -35,7 +38,8 @@ class LocalMusicRepository(private val context: Context) {
                     album = cursor.getString(albumCol) ?: "Unknown album",
                     albumArtUri = cursor.getLong(albumIdCol).takeIf { it > 0L }?.let { android.net.Uri.parse("content://media/external/audio/albumart/$it") },
                     durationMs = cursor.getLong(durationCol),
-                    uri = ContentUris.withAppendedId(collection, id)
+                    uri = ContentUris.withAppendedId(collection, id),
+                    folderPath = if (folderCol >= 0) cursor.getString(folderCol).orEmpty().trimEnd('/').ifBlank { "Folder utama" } else "Folder tidak diketahui"
                 )
             }
         }
