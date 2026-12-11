@@ -6,7 +6,7 @@ import android.provider.MediaStore
 
 class LocalMusicRepository(private val context: Context) {
     fun loadTracks(): List<Track> {
-        val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
