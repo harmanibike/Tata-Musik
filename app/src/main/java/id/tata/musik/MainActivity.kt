@@ -33,7 +33,9 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,6 +131,18 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var isPlaying by remember { mutableStateOf(false) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
+    var showFullPlayer by remember { mutableStateOf(false) }
+    var playbackPosition by remember { mutableLongStateOf(0L) }
+    var playbackDuration by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(player, currentTrack) {
+        while (true) {
+            playbackPosition = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            val playerDuration = player?.duration ?: 0L
+            playbackDuration = if (playerDuration > 0L && playerDuration != androidx.media3.common.C.TIME_UNSET) playerDuration else currentTrack?.durationMs ?: 0L
+            kotlinx.coroutines.delay(500L)
+        }
+    }
 
     DisposableEffect(player, tracks) {
         val listener = object : Player.Listener {
@@ -256,6 +270,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
                         Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
                     }
+                    IconButton(onClick = { showFullPlayer = true }) {
+                        Icon(Icons.Default.MusicNote, "Buka pemutar penuh", tint = Accent)
+                    }
                     IconButton(onClick = { player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false) }) {
                         Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) Accent else Color.LightGray)
                     }
@@ -283,5 +300,89 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 }
             }
         }
+        if (showFullPlayer && currentTrack != null) {
+            Dialog(onDismissRequest = { showFullPlayer = false }) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    color = SurfaceDark
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("SEDANG DIPUTAR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            IconButton(onClick = { showFullPlayer = false }) {
+                                Icon(Icons.Default.Close, "Tutup", tint = Color.White)
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(1f)
+                                .background(Color(0xFF293128), RoundedCornerShape(22.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(104.dp))
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        Text(currentTrack?.title.orEmpty(), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(currentTrack?.artist.orEmpty(), color = Color.LightGray, fontSize = 14.sp, maxLines = 1)
+                        Spacer(Modifier.height(18.dp))
+                        Slider(
+                            value = playbackPosition.coerceIn(0L, playbackDuration.coerceAtLeast(1L)).toFloat(),
+                            onValueChange = { playbackPosition = it.toLong() },
+                            onValueChangeFinished = { player?.seekTo(playbackPosition) },
+                            valueRange = 0f..playbackDuration.coerceAtLeast(1L).toFloat(),
+                            colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent)
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(formatTime(playbackPosition), color = Color.LightGray, fontSize = 12.sp)
+                            Text(formatTime(playbackDuration), color = Color.LightGray, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false) }) {
+                                Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) Accent else Color.LightGray)
+                            }
+                            IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
+                                Icon(Icons.Default.SkipPrevious, "Sebelumnya", tint = Color.White, modifier = Modifier.size(34.dp))
+                            }
+                            FilledIconButton(
+                                onClick = { if (player?.isPlaying == true) player.pause() else player?.play() },
+                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = Color.Black),
+                                modifier = Modifier.size(62.dp)
+                            ) {
+                                Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Jeda" else "Putar", modifier = Modifier.size(34.dp))
+                            }
+                            IconButton(onClick = { player?.seekToNextMediaItem() }) {
+                                Icon(Icons.Default.SkipNext, "Berikutnya", tint = Color.White, modifier = Modifier.size(34.dp))
+                            }
+                            IconButton(onClick = {
+                                player?.repeatMode = when (player?.repeatMode) {
+                                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                    else -> Player.REPEAT_MODE_OFF
+                                }
+                            }) {
+                                Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else Accent)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
+}
+
+private fun formatTime(milliseconds: Long): String {
+    val totalSeconds = milliseconds.coerceAtLeast(0L) / 1000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "%d:%02d".format(minutes, seconds)
 }
