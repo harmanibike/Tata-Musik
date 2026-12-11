@@ -246,6 +246,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var showEqualizer by remember { mutableStateOf(false) }
     var showSpatialAudio by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
+    var showPlaybackSpeed by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f)) }
     var sleepTimerSecondsLeft by remember { mutableLongStateOf(0L) }
     var spatialEnabled by remember { mutableStateOf(preferences.getBoolean("spatial_enabled", false)) }
     var spatialStrength by remember { mutableFloatStateOf(preferences.getInt("spatial_strength", 450).toFloat()) }
@@ -298,6 +300,10 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 sleepTimerSecondsLeft -= 1L
             }
         }
+    }
+
+    LaunchedEffect(player) {
+        player?.setPlaybackSpeed(playbackSpeed)
     }
 
     LaunchedEffect(player, currentTrack) {
@@ -676,6 +682,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         TextButton(onClick = { showQueue = true }) {
                             Text("Antrean lagu (${player?.mediaItemCount ?: 0})", color = Accent)
                         }
+                        TextButton(onClick = { showPlaybackSpeed = true }) {
+                            Text("Kecepatan • ${"%.2f".format(playbackSpeed).trimEnd('0').trimEnd('.') }×", color = Accent)
+                        }
                         TextButton(onClick = { showEqualizer = true }) {
                             Text("Equalizer & Bass Booster", color = Accent)
                         }
@@ -691,6 +700,46 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }
                 }
             }
+        }
+        if (showPlaybackSpeed) {
+            AlertDialog(
+                onDismissRequest = { showPlaybackSpeed = false },
+                title = { Text("Kecepatan pemutaran") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Atur cepat atau lambat lagu tanpa mengubah file asli.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("${"%.2f".format(playbackSpeed)}×", color = Accent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Slider(
+                            value = playbackSpeed,
+                            onValueChange = { playbackSpeed = it },
+                            valueRange = 0.5f..2f,
+                            steps = 5
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
+                                FilterChip(
+                                    selected = kotlin.math.abs(playbackSpeed - speed) < 0.01f,
+                                    onClick = { playbackSpeed = speed },
+                                    label = { Text("${speed}×", fontSize = 10.sp) }
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        player?.setPlaybackSpeed(playbackSpeed)
+                        preferences.edit().putFloat("playback_speed", playbackSpeed).apply()
+                        showPlaybackSpeed = false
+                    }) { Text("Terapkan", color = Accent) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        playbackSpeed = preferences.getFloat("playback_speed", 1f)
+                        showPlaybackSpeed = false
+                    }) { Text("Batal") }
+                }
+            )
         }
         if (showAppSettings) {
             AlertDialog(
