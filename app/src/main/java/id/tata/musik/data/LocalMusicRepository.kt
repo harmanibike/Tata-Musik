@@ -62,7 +62,7 @@ class LocalMusicRepository(private val context: Context) {
                     albumArtUri = cursor.getLong(albumIdCol).takeIf { it > 0L }?.let { android.net.Uri.parse("content://media/external/audio/albumart/$it") },
                     durationMs = durationMs,
                     uri = ContentUris.withAppendedId(collection, id),
-NaN
+                    folderPath = if (folderCol >= 0) cursor.getString(folderCol).orEmpty().trimEnd('/').ifBlank { "Folder utama" } else "Folder tidak diketahui"
                 )
             }
         }
