@@ -288,6 +288,8 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
         player?.prepare()
         player?.play()
         currentTrack = startTrack
+        // Open the full Now Playing screen immediately when playback starts.
+        showFullPlayer = true
     }
 
     fun playTrack(track: Track) {
