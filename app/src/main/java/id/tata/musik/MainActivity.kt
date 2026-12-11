@@ -715,13 +715,15 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             valueRange = 0.5f..2f,
                             steps = 5
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
-                                FilterChip(
-                                    selected = kotlin.math.abs(playbackSpeed - speed) < 0.01f,
-                                    onClick = { playbackSpeed = speed },
-                                    label = { Text("${speed}×", fontSize = 10.sp) }
-                                )
+                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).chunked(3).forEach { speedRow ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                speedRow.forEach { speed ->
+                                    FilterChip(
+                                        selected = kotlin.math.abs(playbackSpeed - speed) < 0.01f,
+                                        onClick = { playbackSpeed = speed },
+                                        label = { Text("${speed}×", fontSize = 10.sp) }
+                                    )
+                                }
                             }
                         }
                     }
