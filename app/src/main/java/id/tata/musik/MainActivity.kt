@@ -175,6 +175,8 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     }
     var showEqualizer by remember { mutableStateOf(false) }
     var showSpatialAudio by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(false) }
+    var sleepTimerSecondsLeft by remember { mutableLongStateOf(0L) }
     var spatialEnabled by remember { mutableStateOf(preferences.getBoolean("spatial_enabled", false)) }
     var spatialStrength by remember { mutableFloatStateOf(preferences.getInt("spatial_strength", 450).toFloat()) }
     var spatialProfile by remember { mutableStateOf(preferences.getString("spatial_profile", "Music") ?: "Music") }
@@ -188,6 +190,18 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     }
     var playbackPosition by remember { mutableLongStateOf(0L) }
     var playbackDuration by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(sleepTimerSecondsLeft, player) {
+        if (sleepTimerSecondsLeft > 0L) {
+            kotlinx.coroutines.delay(1000L)
+            if (sleepTimerSecondsLeft <= 1L) {
+                player?.pause()
+                sleepTimerSecondsLeft = 0L
+            } else {
+                sleepTimerSecondsLeft -= 1L
+            }
+        }
+    }
 
     LaunchedEffect(player, currentTrack) {
         while (true) {
@@ -447,6 +461,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         TextButton(onClick = { showSpatialAudio = true }) {
                             Text("Tata 3D Audio", color = Accent)
                         }
+                        TextButton(onClick = { showSleepTimer = true }) {
+                            Text(if (sleepTimerSecondsLeft > 0L) "Timer • ${formatTime(sleepTimerSecondsLeft * 1000L)}" else "Sleep Timer", color = Accent)
+                        }
                         TextButton(onClick = { showLyrics = true }) {
                             Text("Lirik lagu", color = Accent)
                         }
@@ -491,6 +508,39 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 },
                 confirmButton = {
                     TextButton(onClick = { showLyrics = false }) { Text("Selesai", color = Accent) }
+                }
+            )
+        }
+
+        if (showSleepTimer) {
+            AlertDialog(
+                onDismissRequest = { showSleepTimer = false },
+                title = { Text("Sleep Timer") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            if (sleepTimerSecondsLeft > 0L) "Musik akan berhenti dalam ${formatTime(sleepTimerSecondsLeft * 1000L)}."
+                            else "Pilih waktu sebelum musik berhenti otomatis.",
+                            color = Color.LightGray
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(15, 30, 45, 60).forEach { minutes ->
+                                FilterChip(
+                                    selected = sleepTimerSecondsLeft == minutes * 60L,
+                                    onClick = { sleepTimerSecondsLeft = minutes * 60L },
+                                    label = { Text("${minutes}m") }
+                                )
+                            }
+                        }
+                        if (sleepTimerSecondsLeft > 0L) {
+                            TextButton(onClick = { sleepTimerSecondsLeft = 0L }) {
+                                Text("Batalkan timer", color = Accent)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSleepTimer = false }) { Text("Selesai", color = Accent) }
                 }
             )
         }
