@@ -246,9 +246,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
         onDispose { player?.removeListener(listener) }
     }
 
-    fun playTrack(track: Track) {
-        val index = tracks.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
-        val queue = tracks.map { item ->
+    fun playTrackList(trackList: List<Track>, startTrack: Track = trackList.first()) {
+        if (trackList.isEmpty()) return
+        val queue = trackList.map { item ->
             MediaItem.Builder()
                 .setUri(item.uri)
                 .setMediaMetadata(
@@ -261,10 +261,15 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 )
                 .build()
         }
-        player?.setMediaItems(queue, index, 0L)
+        val startIndex = trackList.indexOfFirst { it.id == startTrack.id }.coerceAtLeast(0)
+        player?.setMediaItems(queue, startIndex, 0L)
         player?.prepare()
         player?.play()
-        currentTrack = track
+        currentTrack = startTrack
+    }
+
+    fun playTrack(track: Track) {
+        playTrackList(tracks, track)
     }
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -359,9 +364,19 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(groupName, maxLines = 1, fontWeight = FontWeight.SemiBold)
-                                Text("${groupTracks.size} lagu", color = Color.LightGray, fontSize = 12.sp)
+                                val totalDuration = groupTracks.sumOf { it.durationMs }
+                                Text(
+                                    "${groupTracks.size} lagu • ${formatTime(totalDuration)}",
+                                    color = Color.LightGray,
+                                    fontSize = 12.sp
+                                )
                             }
-                            Icon(Icons.Default.PlayArrow, null, tint = Accent)
+                            IconButton(
+                                onClick = { groupTracks.firstOrNull()?.let { playTrackList(groupTracks, it) } },
+                                enabled = groupTracks.isNotEmpty()
+                            ) {
+                                Icon(Icons.Default.PlayArrow, "Putar grup", tint = Accent)
+                            }
                         }
                     }
                 }
