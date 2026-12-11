@@ -161,6 +161,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var selectedPlaylist by remember { mutableStateOf<String?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var showDeletePlaylist by remember { mutableStateOf(false) }
+    var showRenamePlaylist by remember { mutableStateOf(false) }
+    var playlistNameDraft by remember { mutableStateOf("") }
     var newPlaylistName by remember { mutableStateOf("") }
     var trackToAdd by remember { mutableStateOf<Track?>(null) }
     val visibleTracks = remember(tracks, searchQuery, showFavorites, showRecent, recentTrackIds, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
@@ -402,7 +404,15 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }
                 }
             }
-            if (selectedPlaylist != null) TextButton(onClick = { showDeletePlaylist = true }) { Text("Hapus playlist terpilih", color = Color(0xFFFF7777)) }
+            if (selectedPlaylist != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        playlistNameDraft = selectedPlaylist.orEmpty()
+                        showRenamePlaylist = true
+                    }) { Text("Ubah nama", color = Accent) }
+                    TextButton(onClick = { showDeletePlaylist = true }) { Text("Hapus playlist", color = Color(0xFFFF7777)) }
+                }
+            }
             if (librarySection == "Lagu" || selectedGroup != null) {
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(listOf("Judul", "Artis", "Album", "Durasi")) { mode ->
@@ -488,8 +498,22 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
                                 Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 12.sp)
                             }
-                            IconButton(onClick = { trackToAdd = track }) {
-                                Icon(Icons.Default.PlaylistAdd, "Tambah ke playlist", tint = Accent)
+                            if (selectedPlaylist != null) {
+                                IconButton(onClick = {
+                                    val name = selectedPlaylist
+                                    if (name != null) {
+                                        val updated = playlists.toMutableMap()
+                                        updated[name] = updated[name].orEmpty() - track.id.toString()
+                                        playlists = updated
+                                        preferences.edit().putString("playlists_json", savePlaylists(playlists)).apply()
+                                    }
+                                }) {
+                                    Icon(Icons.Default.Delete, "Hapus lagu dari playlist", tint = Color(0xFFFF7777))
+                                }
+                            } else {
+                                IconButton(onClick = { trackToAdd = track }) {
+                                    Icon(Icons.Default.PlaylistAdd, "Tambah ke playlist", tint = Accent)
+                                }
                             }
                             IconButton(onClick = { toggleFavorite(track) }) {
                                 Icon(
@@ -1003,6 +1027,40 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 },
                 confirmButton = {
                     TextButton(onClick = { showEqualizer = false }) { Text("Selesai", color = Accent) }
+                }
+            )
+        }
+        if (showRenamePlaylist && selectedPlaylist != null) {
+            AlertDialog(
+                onDismissRequest = { showRenamePlaylist = false },
+                title = { Text("Ubah nama playlist") },
+                text = {
+                    OutlinedTextField(
+                        value = playlistNameDraft,
+                        onValueChange = { playlistNameDraft = it },
+                        singleLine = true,
+                        label = { Text("Nama baru") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val oldName = selectedPlaylist
+                        val newName = playlistNameDraft.trim()
+                        val duplicate = playlists.keys.any { it != oldName && it.equals(newName, ignoreCase = true) }
+                        if (oldName != null && newName.isNotBlank() && !duplicate) {
+                            val updated = linkedMapOf<String, Set<String>>()
+                            playlists.forEach { (name, ids) ->
+                                updated[if (name == oldName) newName else name] = ids
+                            }
+                            playlists = updated
+                            selectedPlaylist = newName
+                            preferences.edit().putString("playlists_json", savePlaylists(playlists)).apply()
+                        }
+                        showRenamePlaylist = false
+                    }) { Text("Simpan", color = Accent) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRenamePlaylist = false }) { Text("Batal") }
                 }
             )
         }
