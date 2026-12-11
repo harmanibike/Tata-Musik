@@ -2,6 +2,8 @@ package id.tata.musik
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.ContentValues
+import android.widget.Toast
 import android.os.Build
 import android.os.Bundle
 import androidx.compose.animation.core.animateFloat
@@ -21,6 +23,7 @@ import id.tata.musik.playback.AudioSpectrum
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
@@ -53,6 +56,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
@@ -71,12 +75,44 @@ private val SurfaceDark = Color(0xFF1B201C)
 private val Accent = Color(0xFFB8F34A)
 
 class MainActivity : ComponentActivity() {
+    private data class PendingMetadataEdit(val track: Track, val title: String, val artist: String, val album: String)
+    private var pendingMetadataEdit: PendingMetadataEdit? = null
     private var refreshLibrary by mutableIntStateOf(0)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController by mutableStateOf<MediaController?>(null)
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { refreshLibrary++ }
+    private val metadataWriteLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val edit = pendingMetadataEdit
+        pendingMetadataEdit = null
+        if (result.resultCode == RESULT_OK && edit != null) applyMetadataEdit(edit)
+        else if (edit != null) Toast.makeText(this, "Izin mengubah metadata dibatalkan", Toast.LENGTH_SHORT).show()
+    }
+    private fun requestMetadataEdit(track: Track, title: String, artist: String, album: String) {
+        val edit = PendingMetadataEdit(track, title.trim(), artist.trim(), album.trim())
+        if (edit.title.isBlank()) { Toast.makeText(this, "Judul lagu tidak boleh kosong", Toast.LENGTH_SHORT).show(); return }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                pendingMetadataEdit = edit
+                val request = android.provider.MediaStore.createWriteRequest(contentResolver, listOf(track.uri))
+                metadataWriteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            } catch (error: Exception) { pendingMetadataEdit = null; Toast.makeText(this, "Tidak dapat meminta izin edit", Toast.LENGTH_LONG).show() }
+        } else applyMetadataEdit(edit)
+    }
+    private fun applyMetadataEdit(edit: PendingMetadataEdit) {
+        try {
+            val values = ContentValues().apply {
+                put(android.provider.MediaStore.Audio.Media.TITLE, edit.title)
+                put(android.provider.MediaStore.Audio.Media.ARTIST, edit.artist.ifBlank { "Unknown artist" })
+                put(android.provider.MediaStore.Audio.Media.ALBUM, edit.album.ifBlank { "Unknown album" })
+            }
+            if (contentResolver.update(edit.track.uri, values, null, null) > 0) {
+                Toast.makeText(this, "Metadata lagu berhasil diperbarui", Toast.LENGTH_SHORT).show()
+                refreshLibrary++
+            } else Toast.makeText(this, "Metadata tidak berubah. Periksa izin file.", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) { Toast.makeText(this, "Gagal mengubah metadata lagu", Toast.LENGTH_LONG).show() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,7 +160,7 @@ class MainActivity : ComponentActivity() {
                     minimumDurationMinutes = durationMinutes
                     libraryPrefs.edit().putInt("minimum_size_kb", sizeKB).putInt("minimum_duration_minutes", durationMinutes).apply()
                     refreshLibrary++
-                }) { refreshLibrary++ }
+                }, { track, title, artist, album -> requestMetadataEdit(track, title, artist, album) }) { refreshLibrary++ }
             }
         }
     }
@@ -137,7 +173,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, player: MediaController?, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, minimumSizeKB: Int, minimumDurationMinutes: Int, onApplyFilters: (Int, Int) -> Unit, onRescan: () -> Unit) {
+private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, player: MediaController?, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, minimumSizeKB: Int, minimumDurationMinutes: Int, onApplyFilters: (Int, Int) -> Unit, onEditTrack: (Track, String, String, String) -> Unit, onRescan: () -> Unit) {
     val context = LocalContext.current
     val compactPlayer = LocalConfiguration.current.screenHeightDp < 760
     val playerDiscSize = if (compactPlayer) 168.dp else 210.dp
@@ -178,6 +214,10 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var playlistNameDraft by remember { mutableStateOf("") }
     var newPlaylistName by remember { mutableStateOf("") }
     var trackToAdd by remember { mutableStateOf<Track?>(null) }
+    var editingTrack by remember { mutableStateOf<Track?>(null) }
+    var editTitle by remember { mutableStateOf("") }
+    var editArtist by remember { mutableStateOf("") }
+    var editAlbum by remember { mutableStateOf("") }
     val visibleTracks = remember(tracks, searchQuery, showFavorites, showRecent, showMostPlayed, playCounts, recentTrackIds, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
         tracks.filter { track ->
             val matchesSearch = searchQuery.isBlank() ||
@@ -604,6 +644,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                     Icon(Icons.Default.Delete, "Hapus lagu dari playlist", tint = Color(0xFFFF7777))
                                 }
                             } else {
+                                IconButton(onClick = { editingTrack = track; editTitle = track.title; editArtist = track.artist; editAlbum = track.album }) {
+                                    Icon(Icons.Default.Edit, "Edit metadata", tint = Accent)
+                                }
                                 IconButton(onClick = { trackToAdd = track }) {
                                     Icon(Icons.Default.PlaylistAdd, "Tambah ke playlist", tint = Accent)
                                 }
@@ -1466,6 +1509,20 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }) { Text("Simpan") }
                 },
                 dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Batal") } }
+            )
+        }
+        editingTrack?.let { track ->
+            AlertDialog(
+                onDismissRequest = { editingTrack = null },
+                title = { Text("Edit metadata lagu") },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Perubahan disimpan ke metadata file musik. Android mungkin meminta izin akses.", color = Color.LightGray, fontSize = 12.sp)
+                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Judul") }, singleLine = true)
+                    OutlinedTextField(value = editArtist, onValueChange = { editArtist = it }, label = { Text("Artis") }, singleLine = true)
+                    OutlinedTextField(value = editAlbum, onValueChange = { editAlbum = it }, label = { Text("Album") }, singleLine = true)
+                } },
+                confirmButton = { TextButton(onClick = { onEditTrack(track, editTitle, editArtist, editAlbum); editingTrack = null }, enabled = editTitle.isNotBlank()) { Text("Simpan", color = Accent) } },
+                dismissButton = { TextButton(onClick = { editingTrack = null }) { Text("Batal") } }
             )
         }
         trackToAdd?.let { track ->
