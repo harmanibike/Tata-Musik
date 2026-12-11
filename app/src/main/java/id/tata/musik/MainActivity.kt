@@ -143,6 +143,15 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var showFullPlayer by remember { mutableStateOf(false) }
+    var showEqualizer by remember { mutableStateOf(false) }
+    var equalizerEnabled by remember { mutableStateOf(preferences.getBoolean("eq_enabled", false)) }
+    var bassEnabled by remember { mutableStateOf(preferences.getBoolean("bass_enabled", false)) }
+    var bassStrength by remember { mutableFloatStateOf(preferences.getInt("bass_strength", 500).toFloat()) }
+    val equalizerBands = remember {
+        mutableStateListOf<Float>().apply {
+            repeat(5) { index -> add(preferences.getInt("eq_band_$index", 0).toFloat()) }
+        }
+    }
     var playbackPosition by remember { mutableLongStateOf(0L) }
     var playbackDuration by remember { mutableLongStateOf(0L) }
 
@@ -397,9 +406,89 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                                 Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else Accent)
                             }
                         }
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { showEqualizer = true }) {
+                            Text("Equalizer & Bass Booster", color = Accent)
+                        }
                     }
                 }
             }
+        }
+        if (showEqualizer) {
+            AlertDialog(
+                onDismissRequest = { showEqualizer = false },
+                title = { Text("Equalizer & Bass Booster") },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Equalizer 5-band", fontWeight = FontWeight.SemiBold)
+                                Text("Atur karakter suara", color = Color.LightGray, fontSize = 11.sp)
+                            }
+                            Switch(
+                                checked = equalizerEnabled,
+                                onCheckedChange = {
+                                    equalizerEnabled = it
+                                    preferences.edit().putBoolean("eq_enabled", it).apply()
+                                }
+                            )
+                        }
+                        val bandNames = listOf("60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz")
+                        equalizerBands.forEachIndexed { index, gain ->
+                            Column {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(bandNames[index], fontSize = 12.sp)
+                                    Text("${gain.toInt()} mB", color = Accent, fontSize = 12.sp)
+                                }
+                                Slider(
+                                    value = gain,
+                                    onValueChange = { value ->
+                                        equalizerBands[index] = value
+                                        preferences.edit().putInt("eq_band_$index", value.toInt()).apply()
+                                    },
+                                    valueRange = -1500f..1500f,
+                                    enabled = equalizerEnabled
+                                )
+                            }
+                        }
+                        Divider(color = Color(0xFF424842))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Bass Booster", fontWeight = FontWeight.SemiBold)
+                                Text("Penguatan frekuensi rendah", color = Color.LightGray, fontSize = 11.sp)
+                            }
+                            Switch(
+                                checked = bassEnabled,
+                                onCheckedChange = {
+                                    bassEnabled = it
+                                    preferences.edit().putBoolean("bass_enabled", it).apply()
+                                }
+                            )
+                        }
+                        Text("Kekuatan bass: ${bassStrength.toInt()} / 1000", fontSize = 12.sp)
+                        Slider(
+                            value = bassStrength,
+                            onValueChange = {
+                                bassStrength = it
+                                preferences.edit().putInt("bass_strength", it.toInt()).apply()
+                            },
+                            valueRange = 0f..1000f,
+                            enabled = bassEnabled
+                        )
+                        Text(
+                            "Efek bergantung pada dukungan audio perangkat. Jika tidak didukung, musik tetap dapat diputar normal.",
+                            color = Color.LightGray,
+                            fontSize = 11.sp
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showEqualizer = false }) { Text("Selesai", color = Accent) }
+                }
+            )
         }
         if (showCreatePlaylist) {
             AlertDialog(
