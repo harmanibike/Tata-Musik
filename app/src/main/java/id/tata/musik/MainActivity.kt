@@ -16,6 +16,9 @@ import id.tata.musik.playback.MusicPlaybackService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -181,6 +184,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         .setTitle(item.title)
                         .setArtist(item.artist)
                         .setAlbumTitle(item.album)
+                        .setArtworkUri(item.albumArtUri)
                         .build()
                 )
                 .build()
@@ -258,9 +262,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                                 .clickable { playTrack(track) }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(Modifier.size(44.dp).background(Color(0xFF293128), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.MusicNote, null, tint = Accent)
-                            }
+                            TrackArtwork(track.albumArtUri, Modifier.size(44.dp), RoundedCornerShape(8.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
@@ -287,7 +289,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                         .background(Color(0xFF293128), RoundedCornerShape(14.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(28.dp))
+                    TrackArtwork(track.albumArtUri, Modifier.size(42.dp), RoundedCornerShape(8.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
@@ -342,13 +344,12 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                             }
                         }
                         Spacer(Modifier.height(20.dp))
-                        Box(
-                            Modifier.fillMaxWidth().aspectRatio(1f)
-                                .background(Color(0xFF293128), RoundedCornerShape(22.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(104.dp))
-                        }
+                        TrackArtwork(
+                            currentTrack?.albumArtUri,
+                            Modifier.fillMaxWidth().aspectRatio(1f),
+                            RoundedCornerShape(22.dp),
+                            fallbackIconSize = 104.dp
+                        )
                         Spacer(Modifier.height(24.dp))
                         Text(currentTrack?.title.orEmpty(), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(currentTrack?.artist.orEmpty(), color = Color.LightGray, fontSize = 14.sp, maxLines = 1)
@@ -440,6 +441,35 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                     }
                 },
                 confirmButton = { TextButton(onClick = { trackToAdd = null }) { Text("Tutup") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackArtwork(
+    uri: android.net.Uri?,
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(12.dp),
+    fallbackIconSize: androidx.compose.ui.unit.Dp = 26.dp
+) {
+    Box(
+        modifier = modifier.background(Color(0xFF293128), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (uri != null) {
+            AsyncImage(
+                model = uri,
+                contentDescription = "Sampul album",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                Icons.Default.MusicNote,
+                contentDescription = null,
+                tint = Accent,
+                modifier = Modifier.size(fallbackIconSize)
             )
         }
     }
