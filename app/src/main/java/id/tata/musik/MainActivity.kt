@@ -101,13 +101,18 @@ class MainActivity : ComponentActivity() {
                     onSurface = Color.White
                 )
             ) {
+                val libraryPrefs = getSharedPreferences("tata_musik_preferences", MODE_PRIVATE)
+                var onlyMusicFiles by remember { mutableStateOf(libraryPrefs.getBoolean("only_music_files", true)) }
                 var tracks by remember { mutableStateOf(emptyList<Track>()) }
-                LaunchedEffect(refreshLibrary) {
+                LaunchedEffect(refreshLibrary, onlyMusicFiles) {
                     if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
-                        tracks = LocalMusicRepository(this@MainActivity).loadTracks()
+                        tracks = LocalMusicRepository(this@MainActivity).loadTracks(onlyMusicFiles)
                     }
                 }
-                HomeScreen(tracks, mediaController) { refreshLibrary++ }
+                HomeScreen(tracks, mediaController, onlyMusicFiles, { enabled ->
+                    onlyMusicFiles = enabled
+                    libraryPrefs.edit().putBoolean("only_music_files", enabled).apply()
+                }) { refreshLibrary++ }
             }
         }
     }
@@ -120,7 +125,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: () -> Unit) {
+private fun HomeScreen(tracks: List<Track>, player: MediaController?, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, onRescan: () -> Unit) {
     val context = LocalContext.current
     val compactPlayer = LocalConfiguration.current.screenHeightDp < 760
     val playerDiscSize = if (compactPlayer) 168.dp else 210.dp
@@ -595,6 +600,22 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                 title = { Text("Pengaturan Tata Musik") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Hanya tampilkan file lagu", fontWeight = FontWeight.SemiBold)
+                                Text("Sembunyikan rekaman suara dan audio non-musik", color = Color.Gray, fontSize = 12.sp)
+                            }
+                            Switch(
+                                checked = onlyMusicFiles,
+                                onCheckedChange = { enabled ->
+                                    onOnlyMusicFilesChange(enabled)
+                                    onRescan()
+                                }
+                            )
+                        }
                         listOf(
                             Triple("Tampilan visualizer", "Pilih Vinyl, spektrum, atau Tata AI Circular Wave", "visualizer"),
                             Triple("Equalizer & Bass Booster", "Atur karakter suara dan bass", "equalizer"),
