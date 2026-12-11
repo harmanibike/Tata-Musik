@@ -185,6 +185,40 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var favorites by remember {
         mutableStateOf(preferences.getStringSet("favorite_track_ids", emptySet()).orEmpty().toSet())
     }
+    var customArtworkUris by remember {
+        mutableStateOf(
+            try {
+                val json = org.json.JSONObject(preferences.getString("custom_artwork_uris", "{}") ?: "{}")
+                buildMap<String, String> {
+                    val keys = json.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        put(key, json.optString(key))
+                    }
+                }
+            } catch (_: Exception) {
+                emptyMap()
+            }
+        )
+    }
+    val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+            editingTrack?.let { track ->
+                customArtworkUris = customArtworkUris + (track.id.toString() to uri.toString())
+                val json = org.json.JSONObject().apply {
+                    customArtworkUris.forEach { (id, value) -> put(id, value) }
+                }
+                preferences.edit().putString("custom_artwork_uris", json.toString()).apply()
+            }
+        }
+    }
+    fun artworkFor(track: Track): android.net.Uri? {
+        return customArtworkUris[track.id.toString()]?.let { android.net.Uri.parse(it) } ?: track.albumArtUri
+    }
     var showFavorites by remember { mutableStateOf(false) }
     var showRecent by remember { mutableStateOf(false) }
     var showMostPlayed by remember { mutableStateOf(false) }
