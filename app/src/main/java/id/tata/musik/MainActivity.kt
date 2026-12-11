@@ -160,6 +160,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var playlists by remember { mutableStateOf(loadPlaylists(preferences.getString("playlists_json", "{}"))) }
     var selectedPlaylist by remember { mutableStateOf<String?>(null) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
+    var showDeletePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var trackToAdd by remember { mutableStateOf<Track?>(null) }
     val visibleTracks = remember(tracks, searchQuery, showFavorites, showRecent, recentTrackIds, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
@@ -401,6 +402,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }
                 }
             }
+            if (selectedPlaylist != null) TextButton(onClick = { showDeletePlaylist = true }) { Text("Hapus playlist terpilih", color = Color(0xFFFF7777)) }
             if (librarySection == "Lagu" || selectedGroup != null) {
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(listOf("Judul", "Artis", "Album", "Durasi")) { mode ->
@@ -1002,6 +1004,22 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 confirmButton = {
                     TextButton(onClick = { showEqualizer = false }) { Text("Selesai", color = Accent) }
                 }
+            )
+        }
+        if (showDeletePlaylist && selectedPlaylist != null) {
+            AlertDialog(
+                onDismissRequest = { showDeletePlaylist = false },
+                title = { Text("Hapus playlist?") },
+                text = { Text("Playlist ${selectedPlaylist} dihapus, tetapi file lagu asli tetap aman.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        playlists = playlists - selectedPlaylist!!
+                        preferences.edit().putString("playlists_json", savePlaylists(playlists)).apply()
+                        selectedPlaylist = null
+                        showDeletePlaylist = false
+                    }) { Text("Hapus", color = Color(0xFFFF7777)) }
+                },
+                dismissButton = { TextButton(onClick = { showDeletePlaylist = false }) { Text("Batal") } }
             )
         }
         if (showCreatePlaylist) {
