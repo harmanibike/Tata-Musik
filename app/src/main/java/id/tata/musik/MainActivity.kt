@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
@@ -96,7 +97,7 @@ class MainActivity : ComponentActivity() {
                         tracks = LocalMusicRepository(this@MainActivity).loadTracks()
                     }
                 }
-                HomeScreen(tracks, mediaController)
+                HomeScreen(tracks, mediaController) { refreshLibrary++ }
             }
         }
     }
@@ -109,7 +110,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
+private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("tata_musik_preferences", android.content.Context.MODE_PRIVATE) }
     var favorites by remember {
@@ -290,6 +291,9 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 Text("Tata Musik", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Text("LOCAL PLAYER", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onRescan) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Pindai ulang musik", tint = Accent)
+                }
             }
             Spacer(Modifier.height(24.dp))
             Text("Musik di perangkat", fontSize = 22.sp, fontWeight = FontWeight.Bold)
