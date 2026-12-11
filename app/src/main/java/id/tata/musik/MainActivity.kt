@@ -256,6 +256,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var selectedAudioPreset by remember { mutableStateOf(preferences.getString("audio_preset", "Manual") ?: "Manual") }
     var showSaveAudioPreset by remember { mutableStateOf(false) }
     var customAudioPresetName by remember { mutableStateOf("") }
+    var presetToRename by remember { mutableStateOf<String?>(null) }
+    var renamedPresetName by remember { mutableStateOf("") }
+    var presetToDelete by remember { mutableStateOf<String?>(null) }
     val customAudioPresets = remember {
         mutableStateListOf<Triple<String, List<Int>, Int>>().apply {
             try {
@@ -1077,30 +1080,38 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         }
                         if (customAudioPresets.isNotEmpty()) {
                             Text("Preset Saya", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            customAudioPresets.chunked(2).forEach { presetRow ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    presetRow.forEach { preset ->
-                                        FilterChip(
-                                            selected = selectedAudioPreset == preset.first,
-                                            onClick = {
-                                                selectedAudioPreset = preset.first
-                                                equalizerEnabled = true
-                                                bassEnabled = preset.third > 0
-                                                bassStrength = preset.third.toFloat()
-                                                preset.second.forEachIndexed { index, value ->
-                                                    equalizerBands[index] = value.toFloat()
-                                                    preferences.edit().putInt("eq_band_$index", value).apply()
-                                                }
-                                                preferences.edit().putBoolean("eq_enabled", true)
-                                                    .putBoolean("bass_enabled", bassEnabled)
-                                                    .putInt("bass_strength", preset.third)
-                                                    .putString("audio_preset", preset.first).apply()
-                                            },
-                                            label = { Text(preset.first, fontSize = 11.sp) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                            customAudioPresets.forEach { preset ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FilterChip(
+                                        selected = selectedAudioPreset == preset.first,
+                                        onClick = {
+                                            selectedAudioPreset = preset.first
+                                            equalizerEnabled = true
+                                            bassEnabled = preset.third > 0
+                                            bassStrength = preset.third.toFloat()
+                                            preset.second.forEachIndexed { index, value ->
+                                                equalizerBands[index] = value.toFloat()
+                                                preferences.edit().putInt("eq_band_$index", value).apply()
+                                            }
+                                            preferences.edit().putBoolean("eq_enabled", true)
+                                                .putBoolean("bass_enabled", bassEnabled)
+                                                .putInt("bass_strength", preset.third)
+                                                .putString("audio_preset", preset.first).apply()
+                                        },
+                                        label = { Text(preset.first, fontSize = 11.sp, maxLines = 1) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = {
+                                        presetToRename = preset.first
+                                        renamedPresetName = preset.first
+                                    }) { Text("Ubah", color = Accent, fontSize = 11.sp) }
+                                    TextButton(onClick = { presetToDelete = preset.first }) {
+                                        Text("Hapus", color = Color(0xFFFF7777), fontSize = 11.sp)
                                     }
-                                    if (presetRow.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
@@ -1208,6 +1219,79 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 },
                 confirmButton = {
                     TextButton(onClick = { showEqualizer = false }) { Text("Selesai", color = Accent) }
+                }
+            )
+        }
+        if (presetToRename != null) {
+            AlertDialog(
+                onDismissRequest = { presetToRename = null },
+                title = { Text("Ubah nama preset") },
+                text = {
+                    OutlinedTextField(
+                        value = renamedPresetName,
+                        onValueChange = { renamedPresetName = it },
+                        singleLine = true,
+                        label = { Text("Nama preset") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val oldName = presetToRename
+                        val newName = renamedPresetName.trim()
+                        val duplicate = customAudioPresets.any {
+                            !it.first.equals(oldName, ignoreCase = true) && it.first.equals(newName, ignoreCase = true)
+                        } || audioPresets.any { it.first.equals(newName, ignoreCase = true) }
+                        if (oldName != null && newName.isNotBlank() && !duplicate) {
+                            val index = customAudioPresets.indexOfFirst { it.first == oldName }
+                            if (index >= 0) {
+                                val item = customAudioPresets[index]
+                                customAudioPresets[index] = Triple(newName, item.second, item.third)
+                                if (selectedAudioPreset == oldName) {
+                                    selectedAudioPreset = newName
+                                    preferences.edit().putString("audio_preset", newName).apply()
+                                }
+                                val json = org.json.JSONArray()
+                                customAudioPresets.forEach { preset ->
+                                    val bandsJson = org.json.JSONArray()
+                                    preset.second.forEach { bandsJson.put(it) }
+                                    json.put(org.json.JSONObject().put("name", preset.first).put("bands", bandsJson).put("bass", preset.third))
+                                }
+                                preferences.edit().putString("custom_audio_presets", json.toString()).apply()
+                                presetToRename = null
+                            }
+                        }
+                    }, enabled = renamedPresetName.isNotBlank()) { Text("Simpan", color = Accent) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { presetToRename = null }) { Text("Batal") }
+                }
+            )
+        }
+        if (presetToDelete != null) {
+            AlertDialog(
+                onDismissRequest = { presetToDelete = null },
+                title = { Text("Hapus preset?") },
+                text = { Text("Preset \"$presetToDelete\" akan dihapus dari daftar preset saya.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val removedName = presetToDelete
+                        customAudioPresets.removeAll { it.first == removedName }
+                        if (selectedAudioPreset == removedName) {
+                            selectedAudioPreset = "Manual"
+                            preferences.edit().putString("audio_preset", "Manual").apply()
+                        }
+                        val json = org.json.JSONArray()
+                        customAudioPresets.forEach { preset ->
+                            val bandsJson = org.json.JSONArray()
+                            preset.second.forEach { bandsJson.put(it) }
+                            json.put(org.json.JSONObject().put("name", preset.first).put("bands", bandsJson).put("bass", preset.third))
+                        }
+                        preferences.edit().putString("custom_audio_presets", json.toString()).apply()
+                        presetToDelete = null
+                    }) { Text("Hapus", color = Color(0xFFFF7777)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { presetToDelete = null }) { Text("Batal") }
                 }
             )
         }
