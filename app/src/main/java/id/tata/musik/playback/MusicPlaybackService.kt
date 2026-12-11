@@ -3,6 +3,7 @@ package id.tata.musik.playback
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
+import android.media.audiofx.Visualizer
 import android.content.SharedPreferences
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -15,6 +16,8 @@ class MusicPlaybackService : MediaSessionService() {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
+    private var visualizer: Visualizer? = null
+    private var smoothedSpectrum = List(48) { 0f }
     private var preferences: SharedPreferences? = null
     private var activeAudioSessionId: Int = 0
 
@@ -51,9 +54,48 @@ class MusicPlaybackService : MediaSessionService() {
             equalizer = Equalizer(0, audioSessionId)
             bassBoost = BassBoost(0, audioSessionId)
             virtualizer = Virtualizer(0, audioSessionId)
+            attachSpectrumVisualizer(audioSessionId)
             applyAudioEffects()
         } catch (_: Exception) {
             releaseAudioEffects()
+        }
+    }
+
+
+    private fun attachSpectrumVisualizer(audioSessionId: Int) {
+        try {
+            visualizer?.release()
+            val effect = Visualizer(audioSessionId)
+            effect.captureSize = Visualizer.getCaptureSizeRange()[1].coerceAtMost(1024)
+            effect.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
+                override fun onWaveFormDataCapture(visualizer: Visualizer, waveform: ByteArray, samplingRate: Int) = Unit
+
+                override fun onFftDataCapture(visualizer: Visualizer, fft: ByteArray, samplingRate: Int, captureFlags: Int) {
+                    val binCount = fft.size / 2
+                    if (binCount < 4) return
+                    val next = MutableList(48) { band ->
+                        val start = (Math.pow((binCount - 1).toDouble(), band / 48.0).toInt()).coerceAtLeast(1)
+                        val end = Math.pow((binCount - 1).toDouble(), (band + 1) / 48.0).toInt().coerceAtLeast(start + 1)
+                        var peak = 0.0
+                        for (bin in start until end.coerceAtMost(binCount)) {
+                            val real = fft[bin * 2].toInt()
+                            val imaginary = fft[bin * 2 + 1].toInt()
+                            val magnitude = kotlin.math.sqrt((real * real + imaginary * imaginary).toDouble())
+                            if (magnitude > peak) peak = magnitude
+                        }
+                        val normalized = (kotlin.math.ln(1.0 + peak) / kotlin.math.ln(181.0)).toFloat().coerceIn(0f, 1f)
+                        (smoothedSpectrum[band] * 0.58f + normalized * 0.42f).coerceIn(0f, 1f)
+                    }
+                    smoothedSpectrum = next
+                    AudioSpectrum.publish(next)
+                }
+            }, (Visualizer.getMaxCaptureRate() / 2).coerceAtLeast(1), false, true)
+            effect.enabled = true
+            visualizer = effect
+        } catch (_: Exception) {
+            AudioSpectrum.clear()
+            try { visualizer?.release() } catch (_: Exception) { }
+            visualizer = null
         }
     }
 
@@ -89,6 +131,10 @@ class MusicPlaybackService : MediaSessionService() {
         try { equalizer?.release() } catch (_: Exception) { }
         try { bassBoost?.release() } catch (_: Exception) { }
         try { virtualizer?.release() } catch (_: Exception) { }
+        try { visualizer?.enabled = false; visualizer?.release() } catch (_: Exception) { }
+        visualizer = null
+        smoothedSpectrum = List(48) { 0f }
+        AudioSpectrum.clear()
         equalizer = null
         bassBoost = null
         virtualizer = null
