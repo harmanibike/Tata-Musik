@@ -94,7 +94,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
-    var selectedTab by remember { mutableStateOf("Lagu") }
+    var searchQuery by remember { mutableStateOf("") }
+    val visibleTracks = remember(tracks, searchQuery) {
+        if (searchQuery.isBlank()) tracks else tracks.filter {
+            it.title.contains(searchQuery, ignoreCase = true) ||
+                it.artist.contains(searchQuery, ignoreCase = true) ||
+                it.album.contains(searchQuery, ignoreCase = true)
+        }
+    }
     var currentTrack by remember { mutableStateOf<Track?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
 
@@ -139,15 +146,21 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
             Text("Musik di perangkat", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("${tracks.size} lagu ditemukan", color = Color.LightGray, fontSize = 13.sp)
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Lagu", "Album", "Artis").forEach { tab ->
-                    FilterChip(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        label = { Text(tab) }
-                    )
-                }
-            }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Cari judul, artis, atau album") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Accent,
+                    unfocusedBorderColor = Color(0xFF424842),
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White
+                )
+            )
             Spacer(Modifier.height(10.dp))
             if (tracks.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -160,7 +173,7 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?) {
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(tracks, key = { it.id }) { track ->
+                    items(visibleTracks, key = { it.id }) { track ->
                         Row(
                             Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
                                 .clickable { playTrack(track) }.padding(12.dp),
