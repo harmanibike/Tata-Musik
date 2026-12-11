@@ -169,6 +169,8 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var showFullPlayer by remember { mutableStateOf(false) }
+    var visualizerMode by remember { mutableStateOf(preferences.getString("visualizer_mode", "Vinyl") ?: "Vinyl") }
+    var showVisualizerSettings by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var queueRefresh by remember { mutableIntStateOf(0) }
     var showLyrics by remember { mutableStateOf(false) }
@@ -501,11 +503,15 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                             }
                         }
                         Spacer(Modifier.height(20.dp))
-                        VinylDisc(
-                            artworkUri = currentTrack?.albumArtUri,
-                            isPlaying = isPlaying,
-                            modifier = Modifier.size(240.dp)
-                        )
+                        when (visualizerMode) {
+                            "Spektrum Lingkaran" -> AudioVisualizer(mode = "circle", isPlaying = isPlaying, modifier = Modifier.size(240.dp))
+                            "Spektrum Baris" -> AudioVisualizer(mode = "bars", isPlaying = isPlaying, modifier = Modifier.fillMaxWidth().height(190.dp))
+                            "Otomatis" -> if (isPlaying) AudioVisualizer(mode = "circle", isPlaying = true, modifier = Modifier.size(240.dp)) else VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = false, modifier = Modifier.size(240.dp))
+                            else -> VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = isPlaying, modifier = Modifier.size(240.dp))
+                        }
+                        TextButton(onClick = { showVisualizerSettings = true }) {
+                            Text("Tampilan: $visualizerMode  •  Ubah", color = Accent)
+                        }
                         Spacer(Modifier.height(24.dp))
                         Text(currentTrack?.title.orEmpty(), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(currentTrack?.artist.orEmpty(), color = Color.LightGray, fontSize = 14.sp, maxLines = 1)
@@ -572,6 +578,35 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                     }
                 }
             }
+        }
+        if (showVisualizerSettings) {
+            AlertDialog(
+                onDismissRequest = { showVisualizerSettings = false },
+                title = { Text("Tampilan visualizer") },
+                text = {
+                    Column {
+                        listOf("Vinyl", "Spektrum Lingkaran", "Spektrum Baris", "Otomatis").forEach { mode ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    visualizerMode = mode
+                                    preferences.edit().putString("visualizer_mode", mode).apply()
+                                    showVisualizerSettings = false
+                                }.padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(selected = visualizerMode == mode, onClick = {
+                                    visualizerMode = mode
+                                    preferences.edit().putString("visualizer_mode", mode).apply()
+                                    showVisualizerSettings = false
+                                })
+                                Spacer(Modifier.width(8.dp))
+                                Text(mode)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showVisualizerSettings = false }) { Text("Tutup") } }
+            )
         }
         if (showQueue) {
             val queuedTracks = remember(player, tracks, queueRefresh) {
@@ -895,6 +930,60 @@ private fun HomeScreen(tracks: List<Track>, player: MediaController?, onRescan: 
                 },
                 confirmButton = { TextButton(onClick = { trackToAdd = null }) { Text("Tutup") } }
             )
+        }
+    }
+}
+
+@Composable
+private fun AudioVisualizer(
+    mode: String,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "audio_visualizer")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(
+                durationMillis = if (isPlaying) 1100 else 2600,
+                easing = androidx.compose.animation.core.LinearEasing
+            )
+        ),
+        label = "visualizer_phase"
+    )
+    androidx.compose.foundation.Canvas(modifier) {
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        if (mode == "circle") {
+            val baseRadius = size.minDimension * 0.29f
+            drawCircle(Color(0xFF202820), radius = baseRadius, center = center)
+            drawCircle(Accent.copy(alpha = 0.65f), radius = baseRadius * 0.78f, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+            val count = 72
+            for (i in 0 until count) {
+                val angle = (i.toFloat() / count) * (2f * Math.PI.toFloat())
+                val wave = if (isPlaying) (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(i * 0.41f + phase * 6.28f))) else 0.18f
+                val inner = baseRadius * 1.12f
+                val outer = inner + size.minDimension * 0.12f * wave
+                val start = androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(angle) * inner, center.y + kotlin.math.sin(angle) * inner)
+                val end = androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(angle) * outer, center.y + kotlin.math.sin(angle) * outer)
+                drawLine(Accent.copy(alpha = 0.45f + wave * 0.55f), start, end, strokeWidth = 2.dp.toPx())
+            }
+            drawCircle(Accent, radius = 4.dp.toPx(), center = center)
+        } else {
+            val count = 40
+            val gap = 4.dp.toPx()
+            val barWidth = (size.width - gap * (count - 1)) / count
+            for (i in 0 until count) {
+                val wave = if (isPlaying) (0.12f + 0.88f * kotlin.math.abs(kotlin.math.sin(i * 0.57f + phase * 6.28f)) * (0.5f + 0.5f * kotlin.math.abs(kotlin.math.sin(i * 0.19f + phase * 3.14f)))) else 0.08f
+                val height = size.height * (0.12f + wave * 0.78f)
+                val left = i * (barWidth + gap)
+                drawRoundRect(
+                    color = Accent.copy(alpha = 0.45f + wave * 0.55f),
+                    topLeft = androidx.compose.ui.geometry.Offset(left, (size.height - height) / 2f),
+                    size = androidx.compose.ui.geometry.Size(barWidth, height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f, barWidth / 2f)
+                )
+            }
         }
     }
 }
