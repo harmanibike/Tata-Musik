@@ -5,7 +5,7 @@ import android.content.Context
 import android.provider.MediaStore
 
 class LocalMusicRepository(private val context: Context) {
-    fun loadTracks(): List<Track> {
+    fun loadTracks(onlyMusicFiles: Boolean = true): List<Track> {
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val baseProjection = listOf(
             MediaStore.Audio.Media._ID,
@@ -17,7 +17,7 @@ class LocalMusicRepository(private val context: Context) {
         )
         val hasRelativePath = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
         val projection = (if (hasRelativePath) baseProjection + MediaStore.MediaColumns.RELATIVE_PATH else baseProjection).toTypedArray()
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val selection = if (onlyMusicFiles) "${MediaStore.Audio.Media.IS_MUSIC} != 0" else null
         val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
         val tracks = mutableListOf<Track>()
 
