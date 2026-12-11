@@ -149,6 +149,10 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
         mutableStateOf(preferences.getStringSet("favorite_track_ids", emptySet()).orEmpty().toSet())
     }
     var showFavorites by remember { mutableStateOf(false) }
+    var showRecent by remember { mutableStateOf(false) }
+    var recentTrackIds by remember {
+        mutableStateOf(preferences.getString("recent_track_ids", "").orEmpty().split(",").filter { it.isNotBlank() })
+    }
     var librarySection by remember { mutableStateOf("Lagu") }
     var selectedGroup by remember { mutableStateOf<String?>(null) }
     var sortMode by remember { mutableStateOf(preferences.getString("sort_mode", "Judul") ?: "Judul") }
@@ -158,13 +162,14 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var trackToAdd by remember { mutableStateOf<Track?>(null) }
-    val visibleTracks = remember(tracks, searchQuery, showFavorites, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
+    val visibleTracks = remember(tracks, searchQuery, showFavorites, showRecent, recentTrackIds, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
         tracks.filter { track ->
             val matchesSearch = searchQuery.isBlank() ||
                 track.title.contains(searchQuery, ignoreCase = true) ||
                 track.artist.contains(searchQuery, ignoreCase = true) ||
                 track.album.contains(searchQuery, ignoreCase = true)
             val matchesFavorite = !showFavorites || track.id.toString() in favorites
+            val matchesRecent = !showRecent || track.id.toString() in recentTrackIds
             val matchesPlaylist = selectedPlaylist == null ||
                 track.id.toString() in playlists[selectedPlaylist].orEmpty()
             val matchesGroup = selectedGroup == null || when (librarySection) {
@@ -173,7 +178,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 "Folder" -> track.folderPath == selectedGroup
                 else -> true
             }
-            matchesSearch && matchesFavorite && matchesPlaylist && matchesGroup
+            matchesSearch && matchesFavorite && matchesRecent && matchesPlaylist && matchesGroup
         }
     }
 
@@ -312,6 +317,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
         player?.prepare()
         player?.play()
         currentTrack = startTrack
+        recentTrackIds = (listOf(startTrack.id.toString()) + recentTrackIds.filterNot { it == startTrack.id.toString() }).take(30)
+        preferences.edit().putString("recent_track_ids", recentTrackIds.joinToString(",")).apply()
         // Open the full Now Playing screen immediately when playback starts.
         showFullPlayer = true
     }
@@ -378,8 +385,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = !showFavorites && selectedPlaylist == null, onClick = { showFavorites = false; selectedPlaylist = null }, label = { Text("Semua") })
-                FilterChip(selected = showFavorites, onClick = { showFavorites = true; selectedPlaylist = null }, label = { Text("Favorit") }, leadingIcon = { Icon(Icons.Default.Favorite, null) })
+                FilterChip(selected = !showFavorites && !showRecent && selectedPlaylist == null, onClick = { showFavorites = false; showRecent = false; selectedPlaylist = null }, label = { Text("Semua") })
+                FilterChip(selected = showFavorites, onClick = { showFavorites = true; showRecent = false; selectedPlaylist = null }, label = { Text("Favorit") }, leadingIcon = { Icon(Icons.Default.Favorite, null) })
+                FilterChip(selected = showRecent, onClick = { showRecent = true; showFavorites = false; selectedPlaylist = null }, label = { Text("Terakhir diputar") })
                 IconButton(onClick = { newPlaylistName = ""; showCreatePlaylist = true }) {
                     Icon(Icons.Default.PlaylistAdd, "Buat playlist", tint = Accent)
                 }
@@ -388,7 +396,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(playlists.keys.toList(), key = { it }) { name ->
                         FilterChip(selected = selectedPlaylist == name,
-                            onClick = { selectedPlaylist = if (selectedPlaylist == name) null else name; showFavorites = false },
+                            onClick = { selectedPlaylist = if (selectedPlaylist == name) null else name; showFavorites = false; showRecent = false },
                             label = { Text("$name (${playlists[name]?.size ?: 0})", maxLines = 1) })
                     }
                 }
