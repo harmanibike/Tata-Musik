@@ -201,24 +201,6 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
             }
         )
     }
-    val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {
-            }
-            editingTrack?.let { track ->
-                customArtworkUris = customArtworkUris + (track.id.toString() to uri.toString())
-                val json = org.json.JSONObject().apply {
-                    customArtworkUris.forEach { (id, value) -> put(id, value) }
-                }
-                preferences.edit().putString("custom_artwork_uris", json.toString()).apply()
-            }
-        }
-    }
-    fun artworkFor(track: Track): android.net.Uri? {
-        return customArtworkUris[track.id.toString()]?.let { android.net.Uri.parse(it) } ?: track.albumArtUri
-    }
     var showFavorites by remember { mutableStateOf(false) }
     var showRecent by remember { mutableStateOf(false) }
     var showMostPlayed by remember { mutableStateOf(false) }
@@ -253,6 +235,24 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var editTitle by remember { mutableStateOf("") }
     var editArtist by remember { mutableStateOf("") }
     var editAlbum by remember { mutableStateOf("") }
+    val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+            editingTrack?.let { track ->
+                customArtworkUris = customArtworkUris + (track.id.toString() to uri.toString())
+                val json = org.json.JSONObject().apply {
+                    customArtworkUris.forEach { (id, value) -> put(id, value) }
+                }
+                preferences.edit().putString("custom_artwork_uris", json.toString()).apply()
+            }
+        }
+    }
+    fun artworkFor(track: Track): android.net.Uri? {
+        return customArtworkUris[track.id.toString()]?.let { android.net.Uri.parse(it) } ?: track.albumArtUri
+    }
     val visibleTracks = remember(tracks, searchQuery, showFavorites, showRecent, showMostPlayed, playCounts, recentTrackIds, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
         tracks.filter { track ->
             val matchesSearch = searchQuery.isBlank() ||
