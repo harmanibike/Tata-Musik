@@ -9,5 +9,6 @@ data class Track(
     val album: String,
     val albumArtUri: Uri?,
     val durationMs: Long,
-    val uri: Uri
+    val uri: Uri,
+    val folderPath: String = ""
 )
