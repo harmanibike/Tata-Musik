@@ -314,6 +314,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var visualizerMode by remember { mutableStateOf(preferences.getString("visualizer_mode", "Vinyl") ?: "Vinyl") }
     var showVisualizerSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
+    var showSkinSettings by remember { mutableStateOf(false) }
+    var selectedSkin by remember { mutableStateOf(preferences.getString("app_skin", "Midnight Lime") ?: "Midnight Lime") }
+    val skinBackground = when (selectedSkin) { "Ocean Blue" -> Color(0xFF081521); "Graphite Gold" -> Color(0xFF171513); "Violet Pulse" -> Color(0xFF160F20); else -> Background }
+    val skinSurface = when (selectedSkin) { "Ocean Blue" -> Color(0xFF132638); "Graphite Gold" -> Color(0xFF25211C); "Violet Pulse" -> Color(0xFF281B35); else -> SurfaceDark }
+    val skinAccent = when (selectedSkin) { "Ocean Blue" -> Color(0xFF55C8F5); "Graphite Gold" -> Color(0xFFE7BC68); "Violet Pulse" -> Color(0xFFC69BFF); else -> Accent }
     var showQueue by remember { mutableStateOf(false) }
     var showSaveQueuePlaylist by remember { mutableStateOf(false) }
     var queuePlaylistName by remember { mutableStateOf("") }
@@ -487,20 +492,20 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
         // Play only the currently displayed set (playlist, favorites, recent, group, or search results).
         playTrackList(sortedTracks, track)
     }
-    Surface(modifier = Modifier.fillMaxSize(), color = Background) {
+    Surface(modifier = Modifier.fillMaxSize(), color = skinBackground) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(30.dp))
+                Icon(Icons.Default.MusicNote, null, tint = skinAccent, modifier = Modifier.size(30.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Tata Musik", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("LOCAL PLAYER", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("LOCAL PLAYER", color = skinAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 IconButton(onClick = { showAppSettings = true }) {
-                    Icon(Icons.Default.Settings, contentDescription = "Pengaturan aplikasi", tint = Accent)
+                    Icon(Icons.Default.Settings, contentDescription = "Pengaturan aplikasi", tint = skinAccent)
                 }
                 IconButton(onClick = onRescan) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Pindai ulang musik", tint = Accent)
+                    Icon(Icons.Default.Refresh, contentDescription = "Pindai ulang musik", tint = skinAccent)
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -528,7 +533,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Accent,
+                    focusedBorderColor = skinAccent,
                     unfocusedBorderColor = Color(0xFF424842),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White
@@ -577,7 +582,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 }
                 item {
                     IconButton(onClick = { newPlaylistName = ""; showCreatePlaylist = true }) {
-                        Icon(Icons.Default.PlaylistAdd, "Buat playlist", tint = Accent)
+                        Icon(Icons.Default.PlaylistAdd, "Buat playlist", tint = skinAccent)
                     }
                 }
             }
@@ -595,11 +600,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     TextButton(
                         onClick = { sortedTracks.firstOrNull()?.let { playTrackList(sortedTracks, it) } },
                         enabled = sortedTracks.isNotEmpty()
-                    ) { Icon(Icons.Default.PlayArrow, null, tint = Accent); Text("Putar") }
+                    ) { Icon(Icons.Default.PlayArrow, null, tint = skinAccent); Text("Putar") }
                     TextButton(onClick = {
                         playlistNameDraft = selectedPlaylist.orEmpty()
                         showRenamePlaylist = true
-                    }) { Text("Ubah nama", color = Accent) }
+                    }) { Text("Ubah nama", color = skinAccent) }
                     TextButton(onClick = { showDeletePlaylist = true }) { Text("Hapus", color = Color(0xFFFF7777)) }
                 }
             }
@@ -619,18 +624,18 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
             }
             Spacer(Modifier.height(8.dp))
             if (selectedGroup != null) {
-                TextButton(onClick = { selectedGroup = null }) { Text("← Kembali ke ${librarySection.lowercase()}", color = Accent) }
+                TextButton(onClick = { selectedGroup = null }) { Text("← Kembali ke ${librarySection.lowercase()}", color = skinAccent) }
             }
             if (tracks.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(48.dp))
+                        Icon(Icons.Default.MusicNote, null, tint = skinAccent, modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(10.dp))
                         Text("Belum ada lagu yang cocok", fontWeight = FontWeight.SemiBold)
                         Text("Coba longgarkan batas ukuran atau durasi lagu.", color = Color.LightGray, fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = { onApplyFilters(0, 0) }) {
-                            Text("Tampilkan semua ukuran dan durasi", color = Accent)
+                            Text("Tampilkan semua ukuran dan durasi", color = skinAccent)
                         }
                     }
                 }
@@ -650,7 +655,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     items(groups.keys.toList(), key = { it }) { groupName ->
                         val groupTracks = groups[groupName].orEmpty()
                         Row(
-                            Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
+                            Modifier.fillMaxWidth().background(skinSurface, RoundedCornerShape(12.dp))
                                 .clickable { selectedGroup = groupName }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -669,7 +674,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 onClick = { groupTracks.firstOrNull()?.let { playTrackList(groupTracks, it) } },
                                 enabled = groupTracks.isNotEmpty()
                             ) {
-                                Icon(Icons.Default.PlayArrow, "Putar grup", tint = Accent)
+                                Icon(Icons.Default.PlayArrow, "Putar grup", tint = skinAccent)
                             }
                         }
                     }
@@ -678,7 +683,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(sortedTracks, key = { it.id }) { track ->
                         Row(
-                            Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
+                            Modifier.fillMaxWidth().background(skinSurface, RoundedCornerShape(12.dp))
                                 .clickable { playTrack(track) }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -702,20 +707,20 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 }
                             } else {
                                 IconButton(onClick = { editingTrack = track; editTitle = track.title; editArtist = track.artist; editAlbum = track.album }) {
-                                    Icon(Icons.Default.Edit, "Edit metadata", tint = Accent)
+                                    Icon(Icons.Default.Edit, "Edit metadata", tint = skinAccent)
                                 }
                                 IconButton(onClick = { trackToAdd = track }) {
-                                    Icon(Icons.Default.PlaylistAdd, "Tambah ke playlist", tint = Accent)
+                                    Icon(Icons.Default.PlaylistAdd, "Tambah ke playlist", tint = skinAccent)
                                 }
                             }
                             IconButton(onClick = { toggleFavorite(track) }) {
                                 Icon(
                                     if (track.id.toString() in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                     contentDescription = "Favorit",
-                                    tint = if (track.id.toString() in favorites) Accent else Color.LightGray
+                                    tint = if (track.id.toString() in favorites) skinAccent else Color.LightGray
                                 )
                             }
-                            Icon(Icons.Default.PlayArrow, null, tint = Accent)
+                            Icon(Icons.Default.PlayArrow, null, tint = skinAccent)
                         }
                     }
                 }
@@ -732,7 +737,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     TrackArtwork(artworkFor(track), Modifier.size(48.dp), RoundedCornerShape(10.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("PLAY NOW", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("PLAY NOW", color = skinAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
                     }
@@ -742,7 +747,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         Icon(
                             if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (isPlaying) "Jeda" else "Putar",
-                            tint = Accent,
+                            tint = skinAccent,
                             modifier = Modifier.size(30.dp)
                         )
                     }
@@ -757,17 +762,17 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
-                    color = SurfaceDark
+                    color = skinSurface
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("SEDANG DIPUTAR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("SEDANG DIPUTAR", color = skinAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
                             IconButton(onClick = { showAppSettings = true }) {
-                                Icon(Icons.Default.Settings, "Pengaturan", tint = Accent)
+                                Icon(Icons.Default.Settings, "Pengaturan", tint = skinAccent)
                             }
                             IconButton(onClick = { showFullPlayer = false }) {
                                 Icon(Icons.Default.Close, "Tutup", tint = Color.White)
@@ -782,7 +787,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             else -> VinylDisc(artworkUri = currentTrack?.albumArtUri, isPlaying = isPlaying, modifier = Modifier.size(playerDiscSize))
                         }
                         TextButton(onClick = { showVisualizerSettings = true }) {
-                            Text("Tampilan: $visualizerMode  •  Ubah", color = Accent)
+                            Text("Tampilan: $visualizerMode  •  Ubah", color = skinAccent)
                         }
                         Spacer(Modifier.height(if (compactPlayer) 12.dp else 24.dp))
                         Text(currentTrack?.title.orEmpty(), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -793,7 +798,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             onValueChange = { playbackPosition = it.toLong() },
                             onValueChangeFinished = { player?.seekTo(playbackPosition) },
                             valueRange = 0f..playbackDuration.coerceAtLeast(1L).toFloat(),
-                            colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent)
+                            colors = SliderDefaults.colors(thumbColor = skinAccent, activeTrackColor = skinAccent)
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(formatTime(playbackPosition), color = Color.LightGray, fontSize = 12.sp)
@@ -806,14 +811,14 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(onClick = { player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false) }) {
-                                Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) Accent else Color.LightGray)
+                                Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) skinAccent else Color.LightGray)
                             }
                             IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
                                 Icon(Icons.Default.SkipPrevious, "Sebelumnya", tint = Color.White, modifier = Modifier.size(34.dp))
                             }
                             FilledIconButton(
                                 onClick = { if (player?.isPlaying == true) player.pause() else player?.play() },
-                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = Color.Black),
+                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = skinAccent, contentColor = Color.Black),
                                 modifier = Modifier.size(62.dp)
                             ) {
                                 Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Jeda" else "Putar", modifier = Modifier.size(34.dp))
@@ -828,27 +833,27 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                     else -> Player.REPEAT_MODE_OFF
                                 }
                             }) {
-                                Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else Accent)
+                                Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else skinAccent)
                             }
                         }
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = { showQueue = true }) {
-                            Text("Antrean lagu (${player?.mediaItemCount ?: 0})", color = Accent)
+                            Text("Antrean lagu (${player?.mediaItemCount ?: 0})", color = skinAccent)
                         }
                         TextButton(onClick = { showPlaybackSpeed = true }) {
-                            Text("Kecepatan • ${"%.2f".format(playbackSpeed).trimEnd('0').trimEnd('.') }×", color = Accent)
+                            Text("Kecepatan • ${"%.2f".format(playbackSpeed).trimEnd('0').trimEnd('.') }×", color = skinAccent)
                         }
                         TextButton(onClick = { showEqualizer = true }) {
-                            Text("Equalizer & Bass Booster", color = Accent)
+                            Text("Equalizer & Bass Booster", color = skinAccent)
                         }
                         TextButton(onClick = { showSpatialAudio = true }) {
-                            Text("Tata 3D Audio", color = Accent)
+                            Text("Tata 3D Audio", color = skinAccent)
                         }
                         TextButton(onClick = { showSleepTimer = true }) {
-                            Text(if (sleepTimerSecondsLeft > 0L) "Timer • ${formatTime(sleepTimerSecondsLeft * 1000L)}" else "Sleep Timer", color = Accent)
+                            Text(if (sleepTimerSecondsLeft > 0L) "Timer • ${formatTime(sleepTimerSecondsLeft * 1000L)}" else "Sleep Timer", color = skinAccent)
                         }
                         TextButton(onClick = { showLyrics = true }) {
-                            Text("Lirik lagu", color = Accent)
+                            Text("Lirik lagu", color = skinAccent)
                         }
                     }
                 }
@@ -873,7 +878,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { preferences.edit().putBoolean("crossfade_enabled", crossfadeEnabled).putInt("crossfade_duration_ms", crossfadeDurationMs).apply(); showCrossfade = false }) { Text("Simpan", color = Accent) }
+                    TextButton(onClick = { preferences.edit().putBoolean("crossfade_enabled", crossfadeEnabled).putInt("crossfade_duration_ms", crossfadeDurationMs).apply(); showCrossfade = false }) { Text("Simpan", color = skinAccent) }
                 },
                 dismissButton = { TextButton(onClick = { crossfadeEnabled = preferences.getBoolean("crossfade_enabled", false); crossfadeDurationMs = preferences.getInt("crossfade_duration_ms", 3000); showCrossfade = false }) { Text("Batal") } }
             )
@@ -885,7 +890,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Atur cepat atau lambat lagu tanpa mengubah file asli.", color = Color.LightGray, fontSize = 12.sp)
-                        Text("${"%.2f".format(playbackSpeed)}×", color = Accent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("${"%.2f".format(playbackSpeed)}×", color = skinAccent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Slider(
                             value = playbackSpeed,
                             onValueChange = { playbackSpeed = it },
@@ -910,7 +915,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         player?.setPlaybackSpeed(playbackSpeed)
                         preferences.edit().putFloat("playback_speed", playbackSpeed).apply()
                         showPlaybackSpeed = false
-                    }) { Text("Terapkan", color = Accent) }
+                    }) { Text("Terapkan", color = skinAccent) }
                 },
                 dismissButton = {
                     TextButton(onClick = {
@@ -948,6 +953,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         androidx.compose.material3.Slider(value = draftMinimumDurationMinutes.toFloat(), onValueChange = { draftMinimumDurationMinutes = it.toInt() }, valueRange = 0f..5f, steps = 4)
                         Text("Perubahan diterapkan saat pemindaian ulang. File asli tidak dihapus.", color = Color.Gray, fontSize = 11.sp)
                         listOf(
+                            Triple("Tema & Skin", "Pilih tampilan profesional Tata Musik", "skin"),
                             Triple("Tampilan visualizer", "Pilih Vinyl, spektrum, atau Tata AI Circular Wave", "visualizer"),
                             Triple("Equalizer & Bass Booster", "Atur karakter suara dan bass", "equalizer"),
                             Triple("Tata 3D Audio", "Atur efek ruang suara virtual", "spatial"),
@@ -961,6 +967,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 Modifier.fillMaxWidth().clickable {
                                     showAppSettings = false
                                     when (item.third) {
+                                        "skin" -> showSkinSettings = true
                                         "visualizer" -> showVisualizerSettings = true
                                         "equalizer" -> showEqualizer = true
                                         "spatial" -> showSpatialAudio = true
@@ -977,7 +984,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                     Text(item.first, fontWeight = FontWeight.SemiBold)
                                     Text(item.second, color = Color.LightGray, fontSize = 11.sp)
                                 }
-                                Text("›", color = Accent, fontSize = 24.sp)
+                                Text("›", color = skinAccent, fontSize = 24.sp)
                             }
                         }
                     }
@@ -985,9 +992,50 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 confirmButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { draftMinimumSizeKB = minimumSizeKB; draftMinimumDurationMinutes = minimumDurationMinutes; showAppSettings = false }) { Text("Tutup", color = Color.LightGray) }
-                        TextButton(onClick = { onApplyFilters(draftMinimumSizeKB, draftMinimumDurationMinutes); showAppSettings = false }) { Text("Terapkan Filter", color = Accent) }
+                        TextButton(onClick = { onApplyFilters(draftMinimumSizeKB, draftMinimumDurationMinutes); showAppSettings = false }) { Text("Terapkan Filter", color = skinAccent) }
                     }
                 }
+            )
+        }
+        if (showSkinSettings) {
+            AlertDialog(
+                onDismissRequest = { showSkinSettings = false },
+                title = { Text("Tema & Skin") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Pilih gaya visual yang rapi dan profesional. Tema langsung diterapkan dan tersimpan.", color = Color.LightGray, fontSize = 12.sp)
+                        listOf("Midnight Lime", "Ocean Blue", "Graphite Gold", "Violet Pulse").forEach { skin ->
+                            val swatch = when (skin) {
+                                "Ocean Blue" -> Color(0xFF55C8F5)
+                                "Graphite Gold" -> Color(0xFFE7BC68)
+                                "Violet Pulse" -> Color(0xFFC69BFF)
+                                else -> Color(0xFFB8F34A)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().background(if (selectedSkin == skin) swatch.copy(alpha = 0.12f) else Color.Transparent, RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        selectedSkin = skin
+                                        preferences.edit().putString("app_skin", skin).apply()
+                                    }.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(34.dp).background(swatch, RoundedCornerShape(10.dp)))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(skin, fontWeight = FontWeight.SemiBold)
+                                    Text(when (skin) {
+                                        "Ocean Blue" -> "Biru modern • clean"
+                                        "Graphite Gold" -> "Grafit elegan • emas"
+                                        "Violet Pulse" -> "Ungu premium • modern"
+                                        else -> "Gelap minimalis • lime"
+                                    }, color = Color.LightGray, fontSize = 11.sp)
+                                }
+                                if (selectedSkin == skin) Text("✓", color = swatch, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSkinSettings = false }) { Text("Selesai", color = skinAccent) } }
             )
         }
         if (showHeadsetSettings) {
@@ -1006,7 +1054,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { preferences.edit().putBoolean("pause_on_audio_disconnect", pauseOnAudioDisconnect).apply(); showHeadsetSettings = false }) { Text("Simpan", color = Accent) } },
+                confirmButton = { TextButton(onClick = { preferences.edit().putBoolean("pause_on_audio_disconnect", pauseOnAudioDisconnect).apply(); showHeadsetSettings = false }) { Text("Simpan", color = skinAccent) } },
                 dismissButton = { TextButton(onClick = { pauseOnAudioDisconnect = preferences.getBoolean("pause_on_audio_disconnect", true); showHeadsetSettings = false }) { Text("Batal") } }
             )
         }
@@ -1021,17 +1069,17 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 text = {
                     Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${duplicateGroups.size} kelompok ditemukan berdasarkan judul dan artis. File tidak akan dihapus.", color = Color.LightGray, fontSize = 12.sp)
-                        if (duplicateGroups.isEmpty()) Text("Tidak ditemukan lagu duplikat.", color = Accent)
+                        if (duplicateGroups.isEmpty()) Text("Tidak ditemukan lagu duplikat.", color = skinAccent)
                         else duplicateGroups.forEach { group ->
-                            Column(Modifier.fillMaxWidth().background(Background, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(Modifier.fillMaxWidth().background(skinBackground, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(group.first().title, fontWeight = FontWeight.SemiBold)
-                                Text("${group.first().artist} • ${group.size} salinan", color = Accent, fontSize = 11.sp)
+                                Text("${group.first().artist} • ${group.size} salinan", color = skinAccent, fontSize = 11.sp)
                                 group.forEachIndexed { index, track -> Text("${index + 1}. ${track.album} • ${track.folderPath}", color = Color.LightGray, fontSize = 11.sp) }
                             }
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { showDuplicateSongs = false }) { Text("Tutup", color = Accent) } }
+                confirmButton = { TextButton(onClick = { showDuplicateSongs = false }) { Text("Tutup", color = skinAccent) } }
             )
         }
         if (showReplayGain) {
@@ -1069,7 +1117,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             .putFloat("replaygain_max_boost_db", replayGainMaxBoost)
                             .apply()
                         showReplayGain = false
-                    }) { Text("Simpan", color = Accent) }
+                    }) { Text("Simpan", color = skinAccent) }
                 },
                 dismissButton = {
                     TextButton(onClick = {
@@ -1133,7 +1181,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                     showSaveQueuePlaylist = true
                                 },
                                 modifier = Modifier.align(Alignment.End)
-                            ) { Text("Simpan sebagai playlist", color = Accent) }
+                            ) { Text("Simpan sebagai playlist", color = skinAccent) }
                         }
                         Spacer(Modifier.height(8.dp))
                         if (queuedTracks.isEmpty()) {
@@ -1147,14 +1195,14 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                     val isCurrent = index == (player?.currentMediaItemIndex ?: -1)
                                     Row(
                                         Modifier.fillMaxWidth()
-                                            .background(if (isCurrent) Color(0xFF293128) else Background, RoundedCornerShape(10.dp))
+                                            .background(if (isCurrent) Color(0xFF293128) else skinBackground, RoundedCornerShape(10.dp))
                                             .padding(horizontal = 8.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         TrackArtwork(artworkFor(track), Modifier.size(38.dp), RoundedCornerShape(7.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text(track.title, maxLines = 1, color = if (isCurrent) Accent else Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            Text(track.title, maxLines = 1, color = if (isCurrent) skinAccent else Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                             Text(if (isCurrent) "Sedang diputar" else track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
                                         }
                                         IconButton(
@@ -1175,7 +1223,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showQueue = false }) { Text("Selesai", color = Accent) }
+                    TextButton(onClick = { showQueue = false }) { Text("Selesai", color = skinAccent) }
                 },
                 dismissButton = {
                     TextButton(onClick = { player?.clearMediaItems() }) { Text("Kosongkan antrean", color = Color(0xFFFF7777)) }
@@ -1217,7 +1265,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             showSaveQueuePlaylist = false
                             showQueue = false
                         }
-                    ) { Text("Simpan", color = Accent) }
+                    ) { Text("Simpan", color = skinAccent) }
                 },
                 dismissButton = {
                     TextButton(onClick = { showSaveQueuePlaylist = false }) { Text("Batal") }
@@ -1247,7 +1295,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 items(lyricLines.size) { index ->
                                     Text(
                                         lyricLines[index].text,
-                                        color = if (index == activeLine) Accent else Color.LightGray,
+                                        color = if (index == activeLine) skinAccent else Color.LightGray,
                                         fontSize = if (index == activeLine) 17.sp else 14.sp,
                                         fontWeight = if (index == activeLine) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -1256,12 +1304,12 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         }
                         Spacer(Modifier.height(12.dp))
                         TextButton(onClick = { lyricPicker.launch(arrayOf("text/*", "application/octet-stream")) }) {
-                            Text(if (rawLyrics.isNullOrBlank()) "Pilih file LRC" else "Ganti file LRC", color = Accent)
+                            Text(if (rawLyrics.isNullOrBlank()) "Pilih file LRC" else "Ganti file LRC", color = skinAccent)
                         }
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showLyrics = false }) { Text("Selesai", color = Accent) }
+                    TextButton(onClick = { showLyrics = false }) { Text("Selesai", color = skinAccent) }
                 }
             )
         }
@@ -1288,13 +1336,13 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         }
                         if (sleepTimerSecondsLeft > 0L) {
                             TextButton(onClick = { sleepTimerSecondsLeft = 0L }) {
-                                Text("Batalkan timer", color = Accent)
+                                Text("Batalkan timer", color = skinAccent)
                             }
                         }
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showSleepTimer = false }) { Text("Selesai", color = Accent) }
+                    TextButton(onClick = { showSleepTimer = false }) { Text("Selesai", color = skinAccent) }
                 }
             )
         }
@@ -1363,7 +1411,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showSpatialAudio = false }) { Text("Selesai", color = Accent) }
+                    TextButton(onClick = { showSpatialAudio = false }) { Text("Selesai", color = skinAccent) }
                 }
             )
         }
@@ -1436,14 +1484,14 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                     TextButton(onClick = {
                                         presetToRename = preset.first
                                         renamedPresetName = preset.first
-                                    }) { Text("Ubah", color = Accent, fontSize = 11.sp) }
+                                    }) { Text("Ubah", color = skinAccent, fontSize = 11.sp) }
                                     TextButton(onClick = { presetToDelete = preset.first }) {
                                         Text("Hapus", color = Color(0xFFFF7777), fontSize = 11.sp)
                                     }
                                 }
                             }
                         }
-                        Text("Aktif: $selectedAudioPreset", color = Accent, fontSize = 11.sp)
+                        Text("Aktif: $selectedAudioPreset", color = skinAccent, fontSize = 11.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Equalizer 5-band", fontWeight = FontWeight.SemiBold)
@@ -1463,7 +1511,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             Column {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(bandNames[index], fontSize = 12.sp)
-                                    Text("${"%.1f".format(gain / 100f)} dB", color = Accent, fontSize = 12.sp)
+                                    Text("${"%.1f".format(gain / 100f)} dB", color = skinAccent, fontSize = 12.sp)
                                 }
                                 Slider(
                                     value = gain,
@@ -1546,7 +1594,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showEqualizer = false }) { Text("Selesai", color = Accent) }
+                    TextButton(onClick = { showEqualizer = false }) { Text("Selesai", color = skinAccent) }
                 }
             )
         }
@@ -1588,7 +1636,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 presetToRename = null
                             }
                         }
-                    }, enabled = renamedPresetName.isNotBlank()) { Text("Simpan", color = Accent) }
+                    }, enabled = renamedPresetName.isNotBlank()) { Text("Simpan", color = skinAccent) }
                 },
                 dismissButton = {
                     TextButton(onClick = { presetToRename = null }) { Text("Batal") }
@@ -1650,7 +1698,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             preferences.edit().putString("playlists_json", savePlaylists(playlists)).apply()
                         }
                         showRenamePlaylist = false
-                    }) { Text("Simpan", color = Accent) }
+                    }) { Text("Simpan", color = skinAccent) }
                 },
                 dismissButton = {
                     TextButton(onClick = { showRenamePlaylist = false }) { Text("Batal") }
@@ -1699,15 +1747,15 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Perubahan disimpan ke metadata file musik. Android mungkin meminta izin akses.", color = Color.LightGray, fontSize = 12.sp)
                     TextButton(onClick = { artworkPicker.launch(arrayOf("image/*")) }) {
-                        Icon(Icons.Default.Edit, null, tint = Accent)
+                        Icon(Icons.Default.Edit, null, tint = skinAccent)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (customArtworkUris.containsKey(track.id.toString())) "Ganti cover lagu" else "Pilih cover lagu", color = Accent)
+                        Text(if (customArtworkUris.containsKey(track.id.toString())) "Ganti cover lagu" else "Pilih cover lagu", color = skinAccent)
                     }
                     OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Judul") }, singleLine = true)
                     OutlinedTextField(value = editArtist, onValueChange = { editArtist = it }, label = { Text("Artis") }, singleLine = true)
                     OutlinedTextField(value = editAlbum, onValueChange = { editAlbum = it }, label = { Text("Album") }, singleLine = true)
                 } },
-                confirmButton = { TextButton(onClick = { onEditTrack(track, editTitle, editArtist, editAlbum); editingTrack = null }, enabled = editTitle.isNotBlank()) { Text("Simpan", color = Accent) } },
+                confirmButton = { TextButton(onClick = { onEditTrack(track, editTitle, editArtist, editAlbum); editingTrack = null }, enabled = editTitle.isNotBlank()) { Text("Simpan", color = skinAccent) } },
                 dismissButton = { TextButton(onClick = { editingTrack = null }) { Text("Batal") } }
             )
         }
