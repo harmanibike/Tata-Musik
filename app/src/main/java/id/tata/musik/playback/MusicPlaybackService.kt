@@ -106,6 +106,7 @@ class MusicPlaybackService : MediaSessionService() {
 
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         applyAudioEffects()
+        player?.currentMediaItem?.localConfiguration?.uri?.let { readAndApplyReplayGain(it) }
     }
 
     override fun onCreate() {
@@ -261,9 +262,10 @@ class MusicPlaybackService : MediaSessionService() {
                     else -> uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase().orEmpty()
                 }
                 if (extension.isNotBlank()) {
-                    temp = File.createTempFile("tata_replaygain_", ".$extension", cacheDir)
-                    contentResolver.openInputStream(uri)?.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
-                    val audioFile = org.jaudiotagger.audio.AudioFileIO.read(temp)
+                    val tempFile = File.createTempFile("tata_replaygain_", ".$extension", cacheDir)
+                    temp = tempFile
+                    contentResolver.openInputStream(uri)?.use { input -> tempFile.outputStream().use { output -> input.copyTo(output) } }
+                    val audioFile = org.jaudiotagger.audio.AudioFileIO.read(tempFile)
                     val tag = audioFile.tag
                     val key = if (mode.equals("Album", true)) "REPLAYGAIN_ALBUM_GAIN" else "REPLAYGAIN_TRACK_GAIN"
                     val raw = tag?.getFirst(key)?.ifBlank {
