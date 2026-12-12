@@ -26,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.foundation.background
@@ -317,7 +318,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var showSkinSettings by remember { mutableStateOf(false) }
     var selectedSkin by remember { mutableStateOf(preferences.getString("app_skin", "Midnight Lime") ?: "Midnight Lime") }
     var selectedTheme by remember { mutableStateOf(preferences.getString("app_theme", "Gelap") ?: "Gelap") }
-    val isLightTheme = selectedTheme == "Terang"
+    val systemDarkTheme = isSystemInDarkTheme()
+    val isLightTheme = selectedTheme == "Terang" || (selectedTheme == "Sistem" && !systemDarkTheme)
     val textPrimary = if (isLightTheme) Color(0xFF17212B) else textPrimary
     val textSecondary = if (isLightTheme) Color(0xFF526170) else textSecondary
     val textMuted = if (isLightTheme) Color(0xFF718096) else textMuted
