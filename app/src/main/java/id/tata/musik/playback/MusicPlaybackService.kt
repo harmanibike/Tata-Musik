@@ -9,6 +9,10 @@ import android.media.audiofx.Virtualizer
 import android.media.audiofx.Visualizer
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.media.AudioManager
 import android.content.SharedPreferences
 import androidx.media3.common.AudioAttributes
 import androidx.media3.exoplayer.ExoPlayer
@@ -29,6 +33,12 @@ class MusicPlaybackService : MediaSessionService() {
     private val transitionHandler = Handler(Looper.getMainLooper())
     private var transitionAnimator: ValueAnimator? = null
     private var transitionInProgress = false
+    private var audioRouteReceiverRegistered = false
+    private val audioRouteReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && preferences?.getBoolean("pause_on_audio_disconnect", true) == true) player?.pause()
+        }
+    }
     private val transitionMonitor = object : Runnable {
         override fun run() {
             val prefs = preferences
@@ -88,6 +98,9 @@ class MusicPlaybackService : MediaSessionService() {
         super.onCreate()
         val exoPlayer = ExoPlayer.Builder(this).build()
         player = exoPlayer
+        val routeFilter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(audioRouteReceiver, routeFilter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(audioRouteReceiver, routeFilter)
+        audioRouteReceiverRegistered = true
         exoPlayer.setAudioAttributes(AudioAttributes.DEFAULT, true)
         val openAppIntent = Intent(this, id.tata.musik.MainActivity::class.java).apply {
             action = "id.tata.musik.OPEN_PLAYER"
@@ -224,6 +237,7 @@ class MusicPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         preferences?.unregisterOnSharedPreferenceChangeListener(settingsListener)
         transitionHandler.removeCallbacks(transitionMonitor)
+        if (audioRouteReceiverRegistered) { try { unregisterReceiver(audioRouteReceiver) } catch (_: Exception) { }; audioRouteReceiverRegistered = false }
         transitionAnimator?.cancel()
         player?.volume = 1f
         player?.removeAnalyticsListener(audioSessionListener)
