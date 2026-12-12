@@ -353,6 +353,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var showSleepTimer by remember { mutableStateOf(false) }
     var showPlaybackSpeed by remember { mutableStateOf(false) }
     var showCrossfade by remember { mutableStateOf(false) }
+    var showReplayGain by remember { mutableStateOf(false) }
+    var replayGainEnabled by remember { mutableStateOf(preferences.getBoolean("replaygain_enabled", false)) }
+    var replayGainMode by remember { mutableStateOf(preferences.getString("replaygain_mode", "Track") ?: "Track") }
+    var replayGainMaxBoost by remember { mutableFloatStateOf(preferences.getFloat("replaygain_max_boost_db", 6f)) }
+    var replayGainPreamp by remember { mutableFloatStateOf(preferences.getFloat("replaygain_preamp_db", 0f)) }
     var showDuplicateSongs by remember { mutableStateOf(false) }
     var showHeadsetSettings by remember { mutableStateOf(false) }
     var pauseOnAudioDisconnect by remember { mutableStateOf(preferences.getBoolean("pause_on_audio_disconnect", true)) }
@@ -949,7 +954,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             Triple("Sleep Timer", "Atur waktu musik berhenti otomatis", "timer"),
                             Triple("Transisi lagu", "Fade-out dan fade-in antar lagu", "crossfade"),
                             Triple("Kontrol headset & Bluetooth", "Tombol media dan jeda saat koneksi audio terputus", "headset"),
-                            Triple("Pendeteksi lagu duplikat", "Cari judul dan artis yang sama", "duplicates")
+                            Triple("Pendeteksi lagu duplikat", "Cari judul dan artis yang sama", "duplicates"),
+                            Triple("ReplayGain • Normalisasi volume", "Samakan volume berdasarkan tag ReplayGain lagu", "replaygain")
                         ).forEach { item ->
                             Row(
                                 Modifier.fillMaxWidth().clickable {
@@ -962,6 +968,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                         "crossfade" -> showCrossfade = true
                                         "headset" -> showHeadsetSettings = true
                                         "duplicates" -> showDuplicateSongs = true
+                                        "replaygain" -> showReplayGain = true
                                     }
                                 }.padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1025,6 +1032,54 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     }
                 },
                 confirmButton = { TextButton(onClick = { showDuplicateSongs = false }) { Text("Tutup", color = Accent) } }
+            )
+        }
+        if (showReplayGain) {
+            AlertDialog(
+                onDismissRequest = { showReplayGain = false },
+                title = { Text("ReplayGain • Normalisasi volume") },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Membaca tag ReplayGain yang tertanam pada file. Volume disesuaikan saat lagu berganti; file asli tidak diubah.", color = Color.LightGray, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Aktifkan ReplayGain", fontWeight = FontWeight.SemiBold)
+                                Text("Jika lagu tidak memiliki tag, gain netral digunakan.", color = Color.Gray, fontSize = 11.sp)
+                            }
+                            Switch(checked = replayGainEnabled, onCheckedChange = { replayGainEnabled = it })
+                        }
+                        Text("Mode normalisasi", fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = replayGainMode == "Track", onClick = { replayGainMode = "Track" }, label = { Text("Track Gain") })
+                            FilterChip(selected = replayGainMode == "Album", onClick = { replayGainMode = "Album" }, label = { Text("Album Gain") })
+                        }
+                        Text("Preamp: ${"%.1f".format(replayGainPreamp)} dB", color = Color.White)
+                        Slider(value = replayGainPreamp, onValueChange = { replayGainPreamp = it }, valueRange = -6f..6f, steps = 23, enabled = replayGainEnabled)
+                        Text("Batas penguatan maksimum: ${"%.1f".format(replayGainMaxBoost)} dB", color = Color.White)
+                        Slider(value = replayGainMaxBoost, onValueChange = { replayGainMaxBoost = it }, valueRange = 0f..6f, steps = 11, enabled = replayGainEnabled)
+                        Text("Perlindungan clipping membatasi penguatan positif. Tag yang belum tersedia tidak akan ditebak atau mengubah volume.", color = Color.Gray, fontSize = 11.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        preferences.edit()
+                            .putBoolean("replaygain_enabled", replayGainEnabled)
+                            .putString("replaygain_mode", replayGainMode)
+                            .putFloat("replaygain_preamp_db", replayGainPreamp)
+                            .putFloat("replaygain_max_boost_db", replayGainMaxBoost)
+                            .apply()
+                        showReplayGain = false
+                    }) { Text("Simpan", color = Accent) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        replayGainEnabled = preferences.getBoolean("replaygain_enabled", false)
+                        replayGainMode = preferences.getString("replaygain_mode", "Track") ?: "Track"
+                        replayGainPreamp = preferences.getFloat("replaygain_preamp_db", 0f)
+                        replayGainMaxBoost = preferences.getFloat("replaygain_max_boost_db", 6f)
+                        showReplayGain = false
+                    }) { Text("Batal") }
+                }
             )
         }
         if (showVisualizerSettings) {
