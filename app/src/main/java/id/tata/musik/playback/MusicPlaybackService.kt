@@ -90,7 +90,9 @@ class MusicPlaybackService : MediaSessionService() {
         player = exoPlayer
         exoPlayer.setAudioAttributes(AudioAttributes.DEFAULT, true)
         val openAppIntent = Intent(this, id.tata.musik.MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            action = "id.tata.musik.OPEN_PLAYER"
+            putExtra("open_player", true)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val sessionActivity = PendingIntent.getActivity(
             this,
