@@ -1,5 +1,8 @@
 package id.tata.musik.playback
 
+import android.animation.ValueAnimator
+import android.os.Handler
+import android.os.Looper
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
@@ -23,6 +26,50 @@ class MusicPlaybackService : MediaSessionService() {
     private var smoothedSpectrum = List(48) { 0f }
     private var preferences: SharedPreferences? = null
     private var activeAudioSessionId: Int = 0
+    private val transitionHandler = Handler(Looper.getMainLooper())
+    private var transitionAnimator: ValueAnimator? = null
+    private var transitionInProgress = false
+    private val transitionMonitor = object : Runnable {
+        override fun run() {
+            val prefs = preferences
+            val exo = player
+            if (prefs != null && exo != null && !transitionInProgress && prefs.getBoolean("crossfade_enabled", false) && exo.isPlaying && exo.hasNextMediaItem() && exo.duration > 0L && exo.duration != androidx.media3.common.C.TIME_UNSET) {
+                val fadeMs = prefs.getInt("crossfade_duration_ms", 3000).coerceIn(1000, 8000).toLong()
+                val remaining = exo.duration - exo.currentPosition
+                if (remaining in 1..fadeMs) startSoftTransition(exo, fadeMs)
+            }
+            transitionHandler.postDelayed(this, 150L)
+        }
+    }
+
+    private fun startSoftTransition(exo: ExoPlayer, fadeMs: Long) {
+        transitionInProgress = true
+        val originalVolume = exo.volume
+        val fadeOut = ValueAnimator.ofFloat(originalVolume, 0f).apply {
+            duration = (fadeMs / 2L).coerceAtLeast(300L)
+            addUpdateListener { if (player === exo) exo.volume = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (player !== exo) { transitionInProgress = false; return }
+                    if (exo.isPlaying && exo.hasNextMediaItem()) exo.seekToNextMediaItem()
+                    val fadeIn = ValueAnimator.ofFloat(0f, originalVolume).apply {
+                        duration = (fadeMs / 2L).coerceAtLeast(300L)
+                        addUpdateListener { if (player === exo) exo.volume = it.animatedValue as Float }
+                        addListener(object : android.animation.AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: android.animation.Animator) {
+                                if (player === exo) exo.volume = originalVolume
+                                transitionInProgress = false
+                            }
+                        })
+                    }
+                    transitionAnimator = fadeIn
+                    fadeIn.start()
+                }
+            })
+        }
+        transitionAnimator = fadeOut
+        fadeOut.start()
+    }
 
     private val audioSessionListener = object : AnalyticsListener {
         override fun onAudioSessionIdChanged(
@@ -59,6 +106,7 @@ class MusicPlaybackService : MediaSessionService() {
             it.registerOnSharedPreferenceChangeListener(settingsListener)
         }
         if (exoPlayer.audioSessionId != 0) attachAudioEffects(exoPlayer.audioSessionId)
+        transitionHandler.post(transitionMonitor)
     }
 
     private fun attachAudioEffects(audioSessionId: Int) {
@@ -173,6 +221,9 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         preferences?.unregisterOnSharedPreferenceChangeListener(settingsListener)
+        transitionHandler.removeCallbacks(transitionMonitor)
+        transitionAnimator?.cancel()
+        player?.volume = 1f
         player?.removeAnalyticsListener(audioSessionListener)
         releaseAudioEffects()
         mediaSession?.release()
