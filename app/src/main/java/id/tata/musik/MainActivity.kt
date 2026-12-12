@@ -316,9 +316,14 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var showAppSettings by remember { mutableStateOf(false) }
     var showSkinSettings by remember { mutableStateOf(false) }
     var selectedSkin by remember { mutableStateOf(preferences.getString("app_skin", "Midnight Lime") ?: "Midnight Lime") }
-    val skinBackground = when (selectedSkin) { "Ocean Blue" -> Color(0xFF081521); "Graphite Gold" -> Color(0xFF171513); "Violet Pulse" -> Color(0xFF160F20); else -> Background }
-    val skinSurface = when (selectedSkin) { "Ocean Blue" -> Color(0xFF132638); "Graphite Gold" -> Color(0xFF25211C); "Violet Pulse" -> Color(0xFF281B35); else -> SurfaceDark }
-    val skinAccent = when (selectedSkin) { "Ocean Blue" -> Color(0xFF55C8F5); "Graphite Gold" -> Color(0xFFE7BC68); "Violet Pulse" -> Color(0xFFC69BFF); else -> Accent }
+    var selectedTheme by remember { mutableStateOf(preferences.getString("app_theme", "Gelap") ?: "Gelap") }
+    val isLightTheme = selectedTheme == "Terang"
+    val textPrimary = if (isLightTheme) Color(0xFF17212B) else textPrimary
+    val textSecondary = if (isLightTheme) Color(0xFF526170) else textSecondary
+    val textMuted = if (isLightTheme) Color(0xFF718096) else textMuted
+    val skinBackground = if (isLightTheme) Color(0xFFF3F6FA) else when (selectedSkin) { "Ocean Blue" -> Color(0xFF081521); "Graphite Gold" -> Color(0xFF171513); "Violet Pulse" -> Color(0xFF160F20); else -> Background }
+    val skinSurface = if (isLightTheme) Color(0xFFFFFFFF) else when (selectedSkin) { "Ocean Blue" -> Color(0xFF132638); "Graphite Gold" -> Color(0xFF25211C); "Violet Pulse" -> Color(0xFF281B35); else -> SurfaceDark }
+    val skinAccent = when (selectedSkin) { "Ocean Blue" -> Color(0xFF1686B5); "Graphite Gold" -> Color(0xFFB17B16); "Violet Pulse" -> Color(0xFF8051B5); else -> Accent }.let { if (!isLightTheme) when (selectedSkin) { "Ocean Blue" -> Color(0xFF55C8F5); "Graphite Gold" -> Color(0xFFE7BC68); "Violet Pulse" -> Color(0xFFC69BFF); else -> Accent } else it }
     var showQueue by remember { mutableStateOf(false) }
     var showSaveQueuePlaylist by remember { mutableStateOf(false) }
     var queuePlaylistName by remember { mutableStateOf("") }
@@ -510,7 +515,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
             }
             Spacer(Modifier.height(24.dp))
             Text("Musik di perangkat", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("${tracks.size} lagu ditemukan", color = Color.LightGray, fontSize = 13.sp)
+            Text("${tracks.size} lagu ditemukan", color = textSecondary, fontSize = 13.sp)
             val excludedCount = scanSummary.excludedNonMusic + scanSummary.excludedBySize + scanSummary.excludedByDuration
             if (excludedCount > 0) {
                 Text(
@@ -535,8 +540,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = skinAccent,
                     unfocusedBorderColor = Color(0xFF424842),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
+                    focusedTextColor = textPrimary,
+                    unfocusedTextColor = textPrimary
                 )
             )
             Spacer(Modifier.height(10.dp))
@@ -632,7 +637,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         Icon(Icons.Default.MusicNote, null, tint = skinAccent, modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(10.dp))
                         Text("Belum ada lagu yang cocok", fontWeight = FontWeight.SemiBold)
-                        Text("Coba longgarkan batas ukuran atau durasi lagu.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Coba longgarkan batas ukuran atau durasi lagu.", color = textSecondary, fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = { onApplyFilters(0, 0) }) {
                             Text("Tampilkan semua ukuran dan durasi", color = skinAccent)
@@ -641,7 +646,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 }
             } else if (visibleTracks.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (showFavorites && searchQuery.isBlank()) "Belum ada lagu favorit" else "Lagu tidak ditemukan", color = Color.LightGray)
+                    Text(if (showFavorites && searchQuery.isBlank()) "Belum ada lagu favorit" else "Lagu tidak ditemukan", color = textSecondary)
                 }
             } else if (librarySection != "Lagu" && selectedGroup == null) {
                 val groups = visibleTracks.groupBy { track ->
@@ -666,7 +671,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 val totalDuration = groupTracks.sumOf { it.durationMs }
                                 Text(
                                     "${groupTracks.size} lagu • ${formatTime(totalDuration)}",
-                                    color = Color.LightGray,
+                                    color = textSecondary,
                                     fontSize = 12.sp
                                 )
                             }
@@ -691,7 +696,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
-                                Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 12.sp)
+                                Text(track.artist, maxLines = 1, color = textSecondary, fontSize = 12.sp)
                             }
                             if (selectedPlaylist != null) {
                                 IconButton(onClick = {
@@ -717,7 +722,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 Icon(
                                     if (track.id.toString() in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                     contentDescription = "Favorit",
-                                    tint = if (track.id.toString() in favorites) skinAccent else Color.LightGray
+                                    tint = if (track.id.toString() in favorites) skinAccent else textSecondary
                                 )
                             }
                             Icon(Icons.Default.PlayArrow, null, tint = skinAccent)
@@ -739,7 +744,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                     Column(Modifier.weight(1f)) {
                         Text("PLAY NOW", color = skinAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         Text(track.title, maxLines = 1, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text(track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
+                        Text(track.artist, maxLines = 1, color = textSecondary, fontSize = 11.sp)
                     }
                     IconButton(onClick = {
                         if (player?.isPlaying == true) player.pause() else player?.play()
@@ -752,7 +757,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         )
                     }
                     IconButton(onClick = { showFullPlayer = true }) {
-                        Icon(Icons.Default.OpenInFull, contentDescription = "Buka pemutar penuh", tint = Color.White)
+                        Icon(Icons.Default.OpenInFull, contentDescription = "Buka pemutar penuh", tint = textPrimary)
                     }
                 }
             }
@@ -775,7 +780,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 Icon(Icons.Default.Settings, "Pengaturan", tint = skinAccent)
                             }
                             IconButton(onClick = { showFullPlayer = false }) {
-                                Icon(Icons.Default.Close, "Tutup", tint = Color.White)
+                                Icon(Icons.Default.Close, "Tutup", tint = textPrimary)
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -791,7 +796,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         }
                         Spacer(Modifier.height(if (compactPlayer) 12.dp else 24.dp))
                         Text(currentTrack?.title.orEmpty(), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(currentTrack?.artist.orEmpty(), color = Color.LightGray, fontSize = 14.sp, maxLines = 1)
+                        Text(currentTrack?.artist.orEmpty(), color = textSecondary, fontSize = 14.sp, maxLines = 1)
                         Spacer(Modifier.height(18.dp))
                         Slider(
                             value = playbackPosition.coerceIn(0L, playbackDuration.coerceAtLeast(1L)).toFloat(),
@@ -801,8 +806,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             colors = SliderDefaults.colors(thumbColor = skinAccent, activeTrackColor = skinAccent)
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(formatTime(playbackPosition), color = Color.LightGray, fontSize = 12.sp)
-                            Text(formatTime(playbackDuration), color = Color.LightGray, fontSize = 12.sp)
+                            Text(formatTime(playbackPosition), color = textSecondary, fontSize = 12.sp)
+                            Text(formatTime(playbackDuration), color = textSecondary, fontSize = 12.sp)
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(
@@ -811,10 +816,10 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(onClick = { player?.shuffleModeEnabled = !(player?.shuffleModeEnabled ?: false) }) {
-                                Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) skinAccent else Color.LightGray)
+                                Icon(Icons.Default.Shuffle, "Acak", tint = if (shuffleEnabled) skinAccent else textSecondary)
                             }
                             IconButton(onClick = { player?.seekToPreviousMediaItem() }) {
-                                Icon(Icons.Default.SkipPrevious, "Sebelumnya", tint = Color.White, modifier = Modifier.size(34.dp))
+                                Icon(Icons.Default.SkipPrevious, "Sebelumnya", tint = textPrimary, modifier = Modifier.size(34.dp))
                             }
                             FilledIconButton(
                                 onClick = { if (player?.isPlaying == true) player.pause() else player?.play() },
@@ -824,7 +829,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (isPlaying) "Jeda" else "Putar", modifier = Modifier.size(34.dp))
                             }
                             IconButton(onClick = { player?.seekToNextMediaItem() }) {
-                                Icon(Icons.Default.SkipNext, "Berikutnya", tint = Color.White, modifier = Modifier.size(34.dp))
+                                Icon(Icons.Default.SkipNext, "Berikutnya", tint = textPrimary, modifier = Modifier.size(34.dp))
                             }
                             IconButton(onClick = {
                                 player?.repeatMode = when (player?.repeatMode) {
@@ -833,7 +838,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                     else -> Player.REPEAT_MODE_OFF
                                 }
                             }) {
-                                Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) Color.LightGray else skinAccent)
+                                Icon(Icons.Default.Repeat, "Ulangi", tint = if (repeatMode == Player.REPEAT_MODE_OFF) textSecondary else skinAccent)
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -868,13 +873,13 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Aktifkan transisi halus", fontWeight = FontWeight.SemiBold)
-                                Text("Volume lagu lama turun, lalu lagu berikutnya naik.", color = Color.LightGray, fontSize = 11.sp)
+                                Text("Volume lagu lama turun, lalu lagu berikutnya naik.", color = textSecondary, fontSize = 11.sp)
                             }
                             Switch(checked = crossfadeEnabled, onCheckedChange = { crossfadeEnabled = it })
                         }
-                        Text("Durasi transisi: ${crossfadeDurationMs / 1000f} detik", color = Color.White)
+                        Text("Durasi transisi: ${crossfadeDurationMs / 1000f} detik", color = textPrimary)
                         Slider(value = crossfadeDurationMs.toFloat(), onValueChange = { crossfadeDurationMs = it.toInt() }, valueRange = 1000f..8000f, steps = 6, enabled = crossfadeEnabled)
-                        Text("Catatan: fade-out/fade-in berurutan, belum overlap dua lagu bersamaan.", color = Color.Gray, fontSize = 11.sp)
+                        Text("Catatan: fade-out/fade-in berurutan, belum overlap dua lagu bersamaan.", color = textMuted, fontSize = 11.sp)
                     }
                 },
                 confirmButton = {
@@ -889,7 +894,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 title = { Text("Kecepatan pemutaran") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Atur cepat atau lambat lagu tanpa mengubah file asli.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Atur cepat atau lambat lagu tanpa mengubah file asli.", color = textSecondary, fontSize = 12.sp)
                         Text("${"%.2f".format(playbackSpeed)}×", color = skinAccent, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Slider(
                             value = playbackSpeed,
@@ -937,7 +942,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text("Hanya tampilkan file lagu", fontWeight = FontWeight.SemiBold)
-                                Text("Sembunyikan rekaman suara dan audio non-musik", color = Color.Gray, fontSize = 12.sp)
+                                Text("Sembunyikan rekaman suara dan audio non-musik", color = textMuted, fontSize = 12.sp)
                             }
                             Switch(
                                 checked = onlyMusicFiles,
@@ -947,11 +952,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 }
                             )
                         }
-                        Text("Ukuran file minimum: ${if (draftMinimumSizeKB == 0) "Bebas" else "$draftMinimumSizeKB KB"}", color = Color.White, fontSize = 13.sp)
+                        Text("Ukuran file minimum: ${if (draftMinimumSizeKB == 0) "Bebas" else "$draftMinimumSizeKB KB"}", color = textPrimary, fontSize = 13.sp)
                         androidx.compose.material3.Slider(value = draftMinimumSizeKB.toFloat(), onValueChange = { draftMinimumSizeKB = (it / 100f).toInt() * 100 }, valueRange = 0f..2000f, steps = 19)
-                        Text("Durasi minimum: ${if (draftMinimumDurationMinutes == 0) "Bebas" else "$draftMinimumDurationMinutes menit"}", color = Color.White, fontSize = 13.sp)
+                        Text("Durasi minimum: ${if (draftMinimumDurationMinutes == 0) "Bebas" else "$draftMinimumDurationMinutes menit"}", color = textPrimary, fontSize = 13.sp)
                         androidx.compose.material3.Slider(value = draftMinimumDurationMinutes.toFloat(), onValueChange = { draftMinimumDurationMinutes = it.toInt() }, valueRange = 0f..5f, steps = 4)
-                        Text("Perubahan diterapkan saat pemindaian ulang. File asli tidak dihapus.", color = Color.Gray, fontSize = 11.sp)
+                        Text("Perubahan diterapkan saat pemindaian ulang. File asli tidak dihapus.", color = textMuted, fontSize = 11.sp)
                         listOf(
                             Triple("Tema & Skin", "Pilih tampilan profesional Tata Musik", "skin"),
                             Triple("Tampilan visualizer", "Pilih Vinyl, spektrum, atau Tata AI Circular Wave", "visualizer"),
@@ -982,7 +987,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.first, fontWeight = FontWeight.SemiBold)
-                                    Text(item.second, color = Color.LightGray, fontSize = 11.sp)
+                                    Text(item.second, color = textSecondary, fontSize = 11.sp)
                                 }
                                 Text("›", color = skinAccent, fontSize = 24.sp)
                             }
@@ -991,7 +996,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 },
                 confirmButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { draftMinimumSizeKB = minimumSizeKB; draftMinimumDurationMinutes = minimumDurationMinutes; showAppSettings = false }) { Text("Tutup", color = Color.LightGray) }
+                        TextButton(onClick = { draftMinimumSizeKB = minimumSizeKB; draftMinimumDurationMinutes = minimumDurationMinutes; showAppSettings = false }) { Text("Tutup", color = textSecondary) }
                         TextButton(onClick = { onApplyFilters(draftMinimumSizeKB, draftMinimumDurationMinutes); showAppSettings = false }) { Text("Terapkan Filter", color = skinAccent) }
                     }
                 }
@@ -1003,7 +1008,16 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 title = { Text("Tema & Skin") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Pilih gaya visual yang rapi dan profesional. Tema langsung diterapkan dan tersimpan.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Pilih mode terang/gelap dan aksen warna aplikasi. Pengaturan langsung diterapkan dan tersimpan.", color = textSecondary, fontSize = 12.sp)
+                        Text("Mode tampilan", fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Gelap", "Terang", "Sistem").forEach { mode ->
+                                FilterChip(selected = selectedTheme == mode, onClick = {
+                                    selectedTheme = mode
+                                    preferences.edit().putString("app_theme", mode).apply()
+                                }, label = { Text(mode) })
+                            }
+                        }
                         listOf("Midnight Lime", "Ocean Blue", "Graphite Gold", "Violet Pulse").forEach { skin ->
                             val swatch = when (skin) {
                                 "Ocean Blue" -> Color(0xFF55C8F5)
@@ -1028,7 +1042,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                         "Graphite Gold" -> "Grafit elegan • emas"
                                         "Violet Pulse" -> "Ungu premium • modern"
                                         else -> "Gelap minimalis • lime"
-                                    }, color = Color.LightGray, fontSize = 11.sp)
+                                    }, color = textSecondary, fontSize = 11.sp)
                                 }
                                 if (selectedSkin == skin) Text("✓", color = swatch, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             }
@@ -1044,11 +1058,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 title = { Text("Kontrol headset & Bluetooth") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Tombol headset/Bluetooth mendukung Play, Pause, Next, dan Previous melalui kontrol media Android.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Tombol headset/Bluetooth mendukung Play, Pause, Next, dan Previous melalui kontrol media Android.", color = textSecondary, fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Jeda saat headset dilepas", fontWeight = FontWeight.SemiBold)
-                                Text("Termasuk saat koneksi audio Bluetooth terputus.", color = Color.Gray, fontSize = 11.sp)
+                                Text("Termasuk saat koneksi audio Bluetooth terputus.", color = textMuted, fontSize = 11.sp)
                             }
                             Switch(checked = pauseOnAudioDisconnect, onCheckedChange = { pauseOnAudioDisconnect = it })
                         }
@@ -1068,13 +1082,13 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 title = { Text("Lagu duplikat (${duplicateGroups.sumOf { it.size }})") },
                 text = {
                     Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${duplicateGroups.size} kelompok ditemukan berdasarkan judul dan artis. File tidak akan dihapus.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("${duplicateGroups.size} kelompok ditemukan berdasarkan judul dan artis. File tidak akan dihapus.", color = textSecondary, fontSize = 12.sp)
                         if (duplicateGroups.isEmpty()) Text("Tidak ditemukan lagu duplikat.", color = skinAccent)
                         else duplicateGroups.forEach { group ->
                             Column(Modifier.fillMaxWidth().background(skinBackground, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(group.first().title, fontWeight = FontWeight.SemiBold)
                                 Text("${group.first().artist} • ${group.size} salinan", color = skinAccent, fontSize = 11.sp)
-                                group.forEachIndexed { index, track -> Text("${index + 1}. ${track.album} • ${track.folderPath}", color = Color.LightGray, fontSize = 11.sp) }
+                                group.forEachIndexed { index, track -> Text("${index + 1}. ${track.album} • ${track.folderPath}", color = textSecondary, fontSize = 11.sp) }
                             }
                         }
                     }
@@ -1088,11 +1102,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 title = { Text("ReplayGain • Normalisasi volume") },
                 text = {
                     Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Membaca tag ReplayGain yang tertanam pada file. Volume disesuaikan saat lagu berganti; file asli tidak diubah.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Membaca tag ReplayGain yang tertanam pada file. Volume disesuaikan saat lagu berganti; file asli tidak diubah.", color = textSecondary, fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Aktifkan ReplayGain", fontWeight = FontWeight.SemiBold)
-                                Text("Jika lagu tidak memiliki tag, gain netral digunakan.", color = Color.Gray, fontSize = 11.sp)
+                                Text("Jika lagu tidak memiliki tag, gain netral digunakan.", color = textMuted, fontSize = 11.sp)
                             }
                             Switch(checked = replayGainEnabled, onCheckedChange = { replayGainEnabled = it })
                         }
@@ -1101,11 +1115,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             FilterChip(selected = replayGainMode == "Track", onClick = { replayGainMode = "Track" }, label = { Text("Track Gain") })
                             FilterChip(selected = replayGainMode == "Album", onClick = { replayGainMode = "Album" }, label = { Text("Album Gain") })
                         }
-                        Text("Preamp: ${"%.1f".format(replayGainPreamp)} dB", color = Color.White)
+                        Text("Preamp: ${"%.1f".format(replayGainPreamp)} dB", color = textPrimary)
                         Slider(value = replayGainPreamp, onValueChange = { replayGainPreamp = it }, valueRange = -6f..6f, steps = 23, enabled = replayGainEnabled)
-                        Text("Batas penguatan maksimum: ${"%.1f".format(replayGainMaxBoost)} dB", color = Color.White)
+                        Text("Batas penguatan maksimum: ${"%.1f".format(replayGainMaxBoost)} dB", color = textPrimary)
                         Slider(value = replayGainMaxBoost, onValueChange = { replayGainMaxBoost = it }, valueRange = 0f..6f, steps = 11, enabled = replayGainEnabled)
-                        Text("Perlindungan clipping membatasi penguatan positif. Tag yang belum tersedia tidak akan ditebak atau mengubah volume.", color = Color.Gray, fontSize = 11.sp)
+                        Text("Perlindungan clipping membatasi penguatan positif. Tag yang belum tersedia tidak akan ditebak atau mengubah volume.", color = textMuted, fontSize = 11.sp)
                     }
                 },
                 confirmButton = {
@@ -1173,7 +1187,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 title = { Text("Antrean pemutaran") },
                 text = {
                     Column(Modifier.fillMaxWidth()) {
-                        Text("${queuedTracks.size} lagu dalam antrean", color = Color.LightGray, fontSize = 12.sp)
+                        Text("${queuedTracks.size} lagu dalam antrean", color = textSecondary, fontSize = 12.sp)
                         if (queuedTracks.isNotEmpty()) {
                             TextButton(
                                 onClick = {
@@ -1185,7 +1199,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         }
                         Spacer(Modifier.height(8.dp))
                         if (queuedTracks.isEmpty()) {
-                            Text("Antrean masih kosong.", color = Color.LightGray)
+                            Text("Antrean masih kosong.", color = textSecondary)
                         } else {
                             LazyColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
@@ -1202,17 +1216,17 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                         TrackArtwork(artworkFor(track), Modifier.size(38.dp), RoundedCornerShape(7.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text(track.title, maxLines = 1, color = if (isCurrent) skinAccent else Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                            Text(if (isCurrent) "Sedang diputar" else track.artist, maxLines = 1, color = Color.LightGray, fontSize = 11.sp)
+                                            Text(track.title, maxLines = 1, color = if (isCurrent) skinAccent else textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            Text(if (isCurrent) "Sedang diputar" else track.artist, maxLines = 1, color = textSecondary, fontSize = 11.sp)
                                         }
                                         IconButton(
                                             onClick = { if (index > 0) player?.moveMediaItem(index, index - 1) },
                                             enabled = index > 0
-                                        ) { Icon(Icons.Default.ArrowUpward, "Naik", tint = if (index > 0) Color.White else Color.DarkGray) }
+                                        ) { Icon(Icons.Default.ArrowUpward, "Naik", tint = if (index > 0) textPrimary else Color.DarkGray) }
                                         IconButton(
                                             onClick = { if (index < (player?.mediaItemCount ?: 0) - 1) player?.moveMediaItem(index, index + 1) },
                                             enabled = index < (player?.mediaItemCount ?: 0) - 1
-                                        ) { Icon(Icons.Default.ArrowDownward, "Turun", tint = if (index < (player?.mediaItemCount ?: 0) - 1) Color.White else Color.DarkGray) }
+                                        ) { Icon(Icons.Default.ArrowDownward, "Turun", tint = if (index < (player?.mediaItemCount ?: 0) - 1) textPrimary else Color.DarkGray) }
                                         IconButton(onClick = { player?.removeMediaItem(index) }) {
                                             Icon(Icons.Default.Delete, "Hapus dari antrean", tint = Color(0xFFFF7777))
                                         }
@@ -1241,7 +1255,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 title = { Text("Simpan antrean sebagai playlist") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${queuedIds.size} lagu akan disimpan ke playlist baru.", color = Color.LightGray)
+                        Text("${queuedIds.size} lagu akan disimpan ke playlist baru.", color = textSecondary)
                         OutlinedTextField(
                             value = queuePlaylistName,
                             onValueChange = { queuePlaylistName = it },
@@ -1285,7 +1299,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         if (lyricLines.isEmpty()) {
                             Text(
                                 if (rawLyrics.isNullOrBlank()) "Belum ada lirik untuk lagu ini. Pilih file .LRC dari penyimpanan." else "Format lirik belum berisi baris bertanda waktu.",
-                                color = Color.LightGray
+                                color = textSecondary
                             )
                         } else {
                             LazyColumn(
@@ -1295,7 +1309,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                 items(lyricLines.size) { index ->
                                     Text(
                                         lyricLines[index].text,
-                                        color = if (index == activeLine) skinAccent else Color.LightGray,
+                                        color = if (index == activeLine) skinAccent else textSecondary,
                                         fontSize = if (index == activeLine) 17.sp else 14.sp,
                                         fontWeight = if (index == activeLine) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -1323,7 +1337,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         Text(
                             if (sleepTimerSecondsLeft > 0L) "Musik akan berhenti dalam ${formatTime(sleepTimerSecondsLeft * 1000L)}."
                             else "Pilih waktu sebelum musik berhenti otomatis.",
-                            color = Color.LightGray
+                            color = textSecondary
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(15, 30, 45, 60).forEach { minutes ->
@@ -1356,11 +1370,11 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Virtual surround untuk memberi kesan ruang suara lebih luas.", color = Color.LightGray, fontSize = 12.sp)
+                        Text("Virtual surround untuk memberi kesan ruang suara lebih luas.", color = textSecondary, fontSize = 12.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("3D Virtual Surround", fontWeight = FontWeight.SemiBold)
-                                Text("Efek bergantung dukungan perangkat", color = Color.LightGray, fontSize = 11.sp)
+                                Text("Efek bergantung dukungan perangkat", color = textSecondary, fontSize = 11.sp)
                             }
                             Switch(
                                 checked = spatialEnabled,
@@ -1405,7 +1419,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         )
                         Text(
                             "Tata 3D Audio memakai efek Virtualizer Android. Hasilnya berbeda menurut HP dan headset; efek dapat tidak tersedia pada perangkat tertentu.",
-                            color = Color.LightGray,
+                            color = textSecondary,
                             fontSize = 11.sp
                         )
                     }
@@ -1425,7 +1439,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("Preset suara", fontWeight = FontWeight.SemiBold)
-                        Text("Pilih contoh suara, lalu sesuaikan slider sesuai headset atau speaker.", color = Color.LightGray, fontSize = 11.sp)
+                        Text("Pilih contoh suara, lalu sesuaikan slider sesuai headset atau speaker.", color = textSecondary, fontSize = 11.sp)
                         audioPresets.chunked(3).forEach { presetRow ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 presetRow.forEach { preset ->
@@ -1495,7 +1509,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Equalizer 5-band", fontWeight = FontWeight.SemiBold)
-                                Text("Atur karakter suara", color = Color.LightGray, fontSize = 11.sp)
+                                Text("Atur karakter suara", color = textSecondary, fontSize = 11.sp)
                             }
                             Switch(
                                 checked = equalizerEnabled,
@@ -1529,7 +1543,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Bass Booster", fontWeight = FontWeight.SemiBold)
-                                Text("Penguatan frekuensi rendah", color = Color.LightGray, fontSize = 11.sp)
+                                Text("Penguatan frekuensi rendah", color = textSecondary, fontSize = 11.sp)
                             }
                             Switch(
                                 checked = bassEnabled,
@@ -1588,7 +1602,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         }
                         Text(
                             "Efek bergantung pada dukungan audio perangkat. Jika tidak didukung, musik tetap dapat diputar normal.",
-                            color = Color.LightGray,
+                            color = textSecondary,
                             fontSize = 11.sp
                         )
                     }
@@ -1745,7 +1759,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 onDismissRequest = { editingTrack = null },
                 title = { Text("Edit metadata lagu") },
                 text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Perubahan disimpan ke metadata file musik. Android mungkin meminta izin akses.", color = Color.LightGray, fontSize = 12.sp)
+                    Text("Perubahan disimpan ke metadata file musik. Android mungkin meminta izin akses.", color = textSecondary, fontSize = 12.sp)
                     TextButton(onClick = { artworkPicker.launch(arrayOf("image/*")) }) {
                         Icon(Icons.Default.Edit, null, tint = skinAccent)
                         Spacer(Modifier.width(6.dp))
