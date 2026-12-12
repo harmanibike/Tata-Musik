@@ -7,6 +7,12 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import android.media.audiofx.Visualizer
+import android.media.audiofx.LoudnessEnhancer
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import java.io.File
+import java.util.concurrent.Executors
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.IntentFilter
@@ -27,6 +33,8 @@ class MusicPlaybackService : MediaSessionService() {
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var visualizer: Visualizer? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
+    private val replayGainExecutor = Executors.newSingleThreadExecutor()
     private var smoothedSpectrum = List(48) { 0f }
     private var preferences: SharedPreferences? = null
     private var activeAudioSessionId: Int = 0
@@ -81,6 +89,12 @@ class MusicPlaybackService : MediaSessionService() {
         fadeOut.start()
     }
 
+    private val replayGainListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            mediaItem?.localConfiguration?.uri?.let { readAndApplyReplayGain(it) }
+        }
+    }
+
     private val audioSessionListener = object : AnalyticsListener {
         override fun onAudioSessionIdChanged(
             eventTime: AnalyticsListener.EventTime,
@@ -117,6 +131,7 @@ class MusicPlaybackService : MediaSessionService() {
             .setSessionActivity(sessionActivity)
             .build()
         exoPlayer.addAnalyticsListener(audioSessionListener)
+        exoPlayer.addListener(replayGainListener)
         preferences = getSharedPreferences("tata_musik_preferences", MODE_PRIVATE).also {
             it.registerOnSharedPreferenceChangeListener(settingsListener)
         }
@@ -132,6 +147,7 @@ class MusicPlaybackService : MediaSessionService() {
             equalizer = Equalizer(0, audioSessionId)
             bassBoost = BassBoost(0, audioSessionId)
             virtualizer = Virtualizer(0, audioSessionId)
+            loudnessEnhancer = LoudnessEnhancer(audioSessionId)
             attachSpectrumVisualizer(audioSessionId)
             applyAudioEffects()
         } catch (_: Exception) {
@@ -210,6 +226,10 @@ class MusicPlaybackService : MediaSessionService() {
                 effect.setStrength(prefs.getInt("bass_strength", 500).coerceIn(0, 1000).toShort())
                 effect.enabled = prefs.getBoolean("bass_enabled", false)
             }
+            loudnessEnhancer?.let { effect ->
+                effect.setTargetGain(0)
+                effect.enabled = prefs.getBoolean("replaygain_enabled", false)
+            }
             virtualizer?.let { effect ->
                 val supported = effect.strengthSupported
                 effect.setStrength(prefs.getInt("spatial_strength", 450).coerceIn(0, 1000).toShort())
@@ -219,10 +239,65 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
+    private fun readAndApplyReplayGain(uri: Uri) {
+        val prefs = preferences ?: return
+        if (!prefs.getBoolean("replaygain_enabled", false)) {
+            try { loudnessEnhancer?.setTargetGain(0) } catch (_: Exception) { }
+            return
+        }
+        val mode = prefs.getString("replaygain_mode", "Track") ?: "Track"
+        replayGainExecutor.execute {
+            var gainDb = 0f
+            var found = false
+            var temp: File? = null
+            try {
+                val mime = contentResolver.getType(uri).orEmpty()
+                val extension = when {
+                    mime.contains("mpeg") -> "mp3"
+                    mime.contains("flac") -> "flac"
+                    mime.contains("ogg") || mime.contains("opus") -> "ogg"
+                    mime.contains("mp4") || mime.contains("m4a") -> "m4a"
+                    mime.contains("wav") -> "wav"
+                    else -> uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase().orEmpty()
+                }
+                if (extension.isNotBlank()) {
+                    temp = File.createTempFile("tata_replaygain_", ".$extension", cacheDir)
+                    contentResolver.openInputStream(uri)?.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
+                    val audioFile = org.jaudiotagger.audio.AudioFileIO.read(temp)
+                    val tag = audioFile.tag
+                    val key = if (mode.equals("Album", true)) "REPLAYGAIN_ALBUM_GAIN" else "REPLAYGAIN_TRACK_GAIN"
+                    val raw = tag?.getFirst(key)?.ifBlank {
+                        if (mode.equals("Album", true)) tag.getFirst("REPLAYGAIN_TRACK_GAIN") else ""
+                    }.orEmpty()
+                    val match = Regex("([+-]?\\d+(?:\\.\\d+)?)\\s*dB", RegexOption.IGNORE_CASE).find(raw)
+                    if (match != null) {
+                        gainDb = match.groupValues[1].toFloat()
+                        val preamp = prefs.getFloat("replaygain_preamp_db", 0f)
+                        val maxBoost = prefs.getFloat("replaygain_max_boost_db", 6f).coerceIn(0f, 6f)
+                        gainDb = (gainDb + preamp).coerceIn(-12f, maxBoost)
+                        found = true
+                    }
+                }
+            } catch (_: Exception) {
+            } finally {
+                temp?.delete()
+            }
+            android.os.Handler(Looper.getMainLooper()).post {
+                try {
+                    val millibels = if (found) (gainDb * 100f).toInt().coerceIn(-1200, 600) else 0
+                    loudnessEnhancer?.setTargetGain(millibels)
+                    loudnessEnhancer?.enabled = prefs.getBoolean("replaygain_enabled", false)
+                } catch (_: Exception) { }
+            }
+        }
+    }
+
     private fun releaseAudioEffects() {
         try { equalizer?.release() } catch (_: Exception) { }
         try { bassBoost?.release() } catch (_: Exception) { }
         try { virtualizer?.release() } catch (_: Exception) { }
+        try { loudnessEnhancer?.release() } catch (_: Exception) { }
+        loudnessEnhancer = null
         try { visualizer?.enabled = false; visualizer?.release() } catch (_: Exception) { }
         visualizer = null
         smoothedSpectrum = List(48) { 0f }
@@ -241,6 +316,8 @@ class MusicPlaybackService : MediaSessionService() {
         transitionAnimator?.cancel()
         player?.volume = 1f
         player?.removeAnalyticsListener(audioSessionListener)
+        player?.removeListener(replayGainListener)
+        replayGainExecutor.shutdownNow()
         releaseAudioEffects()
         mediaSession?.release()
         player?.release()
