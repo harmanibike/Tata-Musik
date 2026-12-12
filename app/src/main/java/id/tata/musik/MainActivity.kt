@@ -353,6 +353,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var showSleepTimer by remember { mutableStateOf(false) }
     var showPlaybackSpeed by remember { mutableStateOf(false) }
     var showCrossfade by remember { mutableStateOf(false) }
+    var showDuplicateSongs by remember { mutableStateOf(false) }
+    var showHeadsetSettings by remember { mutableStateOf(false) }
+    var pauseOnAudioDisconnect by remember { mutableStateOf(preferences.getBoolean("pause_on_audio_disconnect", true)) }
     var crossfadeEnabled by remember { mutableStateOf(preferences.getBoolean("crossfade_enabled", false)) }
     var crossfadeDurationMs by remember { mutableIntStateOf(preferences.getInt("crossfade_duration_ms", 3000)) }
     var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f)) }
@@ -944,7 +947,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             Triple("Equalizer & Bass Booster", "Atur karakter suara dan bass", "equalizer"),
                             Triple("Tata 3D Audio", "Atur efek ruang suara virtual", "spatial"),
                             Triple("Sleep Timer", "Atur waktu musik berhenti otomatis", "timer"),
-                            Triple("Transisi lagu", "Fade-out dan fade-in antar lagu", "crossfade")
+                            Triple("Transisi lagu", "Fade-out dan fade-in antar lagu", "crossfade"),
+                            Triple("Kontrol headset & Bluetooth", "Tombol media dan jeda saat koneksi audio terputus", "headset"),
+                            Triple("Pendeteksi lagu duplikat", "Cari judul dan artis yang sama", "duplicates")
                         ).forEach { item ->
                             Row(
                                 Modifier.fillMaxWidth().clickable {
@@ -955,6 +960,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                         "spatial" -> showSpatialAudio = true
                                         "timer" -> showSleepTimer = true
                                         "crossfade" -> showCrossfade = true
+                                        "headset" -> showHeadsetSettings = true
+                                        "duplicates" -> showDuplicateSongs = true
                                     }
                                 }.padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -974,6 +981,50 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                         TextButton(onClick = { onApplyFilters(draftMinimumSizeKB, draftMinimumDurationMinutes); showAppSettings = false }) { Text("Terapkan Filter", color = Accent) }
                     }
                 }
+            )
+        }
+        if (showHeadsetSettings) {
+            AlertDialog(
+                onDismissRequest = { showHeadsetSettings = false },
+                title = { Text("Kontrol headset & Bluetooth") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Tombol headset/Bluetooth mendukung Play, Pause, Next, dan Previous melalui kontrol media Android.", color = Color.LightGray, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Jeda saat headset dilepas", fontWeight = FontWeight.SemiBold)
+                                Text("Termasuk saat koneksi audio Bluetooth terputus.", color = Color.Gray, fontSize = 11.sp)
+                            }
+                            Switch(checked = pauseOnAudioDisconnect, onCheckedChange = { pauseOnAudioDisconnect = it })
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { preferences.edit().putBoolean("pause_on_audio_disconnect", pauseOnAudioDisconnect).apply(); showHeadsetSettings = false }) { Text("Simpan", color = Accent) } },
+                dismissButton = { TextButton(onClick = { pauseOnAudioDisconnect = preferences.getBoolean("pause_on_audio_disconnect", true); showHeadsetSettings = false }) { Text("Batal") } }
+            )
+        }
+        if (showDuplicateSongs) {
+            val duplicateGroups = remember(tracks) {
+                tracks.groupBy { track -> track.title.trim().lowercase().replace(Regex("\\s+"), " ") + "|" + track.artist.trim().lowercase().replace(Regex("\\s+"), " ") }
+                    .filter { it.value.size > 1 }.values.sortedByDescending { it.size }
+            }
+            AlertDialog(
+                onDismissRequest = { showDuplicateSongs = false },
+                title = { Text("Lagu duplikat (${duplicateGroups.sumOf { it.size }})") },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${duplicateGroups.size} kelompok ditemukan berdasarkan judul dan artis. File tidak akan dihapus.", color = Color.LightGray, fontSize = 12.sp)
+                        if (duplicateGroups.isEmpty()) Text("Tidak ditemukan lagu duplikat.", color = Accent)
+                        else duplicateGroups.forEach { group ->
+                            Column(Modifier.fillMaxWidth().background(Background, RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(group.first().title, fontWeight = FontWeight.SemiBold)
+                                Text("${group.first().artist} • ${group.size} salinan", color = Accent, fontSize = 11.sp)
+                                group.forEachIndexed { index, track -> Text("${index + 1}. ${track.album} • ${track.folderPath}", color = Color.LightGray, fontSize = 11.sp) }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showDuplicateSongs = false }) { Text("Tutup", color = Accent) } }
             )
         }
         if (showVisualizerSettings) {
