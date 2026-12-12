@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
     private data class PendingMetadataEdit(val track: Track, val title: String, val artist: String, val album: String)
     private var pendingMetadataEdit: PendingMetadataEdit? = null
     private var refreshLibrary by mutableIntStateOf(0)
+    private var openPlayerRequest by mutableIntStateOf(0)
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController by mutableStateOf<MediaController?>(null)
     private val permissionLauncher = registerForActivityResult(
@@ -117,6 +118,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra("open_player", false) == true) openPlayerRequest++
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
             else Manifest.permission.READ_EXTERNAL_STORAGE
         if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
@@ -152,7 +154,7 @@ class MainActivity : ComponentActivity() {
                         scanSummary = result
                     }
                 }
-                HomeScreen(tracks, scanSummary, mediaController, onlyMusicFiles, { enabled ->
+                HomeScreen(tracks, scanSummary, mediaController, openPlayerRequest, onlyMusicFiles, { enabled ->
                     onlyMusicFiles = enabled
                     libraryPrefs.edit().putBoolean("only_music_files", enabled).apply()
                     refreshLibrary++
@@ -166,6 +168,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_player", false)) openPlayerRequest++
+    }
+
     override fun onDestroy() {
         controllerFuture?.let { MediaController.releaseFuture(it) }
         mediaController = null
@@ -174,7 +182,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, player: MediaController?, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, minimumSizeKB: Int, minimumDurationMinutes: Int, onApplyFilters: (Int, Int) -> Unit, onEditTrack: (Track, String, String, String) -> Unit, onRescan: () -> Unit) {
+private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, player: MediaController?, openPlayerRequest: Int, onlyMusicFiles: Boolean, onOnlyMusicFilesChange: (Boolean) -> Unit, minimumSizeKB: Int, minimumDurationMinutes: Int, onApplyFilters: (Int, Int) -> Unit, onEditTrack: (Track, String, String, String) -> Unit, onRescan: () -> Unit) {
     val context = LocalContext.current
     val compactPlayer = LocalConfiguration.current.screenHeightDp < 760
     val playerDiscSize = if (compactPlayer) 168.dp else 210.dp
@@ -300,6 +308,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var showFullPlayer by remember { mutableStateOf(false) }
+    LaunchedEffect(openPlayerRequest) {
+        if (openPlayerRequest > 0) showFullPlayer = true
+    }
     var visualizerMode by remember { mutableStateOf(preferences.getString("visualizer_mode", "Vinyl") ?: "Vinyl") }
     var showVisualizerSettings by remember { mutableStateOf(false) }
     var showAppSettings by remember { mutableStateOf(false) }
