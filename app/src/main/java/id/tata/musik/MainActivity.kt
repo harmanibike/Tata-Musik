@@ -341,6 +341,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var showSpatialAudio by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
     var showPlaybackSpeed by remember { mutableStateOf(false) }
+    var showCrossfade by remember { mutableStateOf(false) }
+    var crossfadeEnabled by remember { mutableStateOf(preferences.getBoolean("crossfade_enabled", false)) }
+    var crossfadeDurationMs by remember { mutableIntStateOf(preferences.getInt("crossfade_duration_ms", 3000)) }
     var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f)) }
     var sleepTimerSecondsLeft by remember { mutableLongStateOf(0L) }
     var spatialEnabled by remember { mutableStateOf(preferences.getBoolean("spatial_enabled", false)) }
@@ -832,6 +835,30 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 }
             }
         }
+        if (showCrossfade) {
+            AlertDialog(
+                onDismissRequest = { showCrossfade = false },
+                title = { Text("Transisi antar lagu") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Aktifkan transisi halus", fontWeight = FontWeight.SemiBold)
+                                Text("Volume lagu lama turun, lalu lagu berikutnya naik.", color = Color.LightGray, fontSize = 11.sp)
+                            }
+                            Switch(checked = crossfadeEnabled, onCheckedChange = { crossfadeEnabled = it })
+                        }
+                        Text("Durasi transisi: ${crossfadeDurationMs / 1000f} detik", color = Color.White)
+                        Slider(value = crossfadeDurationMs.toFloat(), onValueChange = { crossfadeDurationMs = it.toInt() }, valueRange = 1000f..8000f, steps = 6, enabled = crossfadeEnabled)
+                        Text("Catatan: fade-out/fade-in berurutan, belum overlap dua lagu bersamaan.", color = Color.Gray, fontSize = 11.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { preferences.edit().putBoolean("crossfade_enabled", crossfadeEnabled).putInt("crossfade_duration_ms", crossfadeDurationMs).apply(); showCrossfade = false }) { Text("Simpan", color = Accent) }
+                },
+                dismissButton = { TextButton(onClick = { crossfadeEnabled = preferences.getBoolean("crossfade_enabled", false); crossfadeDurationMs = preferences.getInt("crossfade_duration_ms", 3000); showCrossfade = false }) { Text("Batal") } }
+            )
+        }
         if (showPlaybackSpeed) {
             AlertDialog(
                 onDismissRequest = { showPlaybackSpeed = false },
@@ -905,7 +932,8 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                             Triple("Tampilan visualizer", "Pilih Vinyl, spektrum, atau Tata AI Circular Wave", "visualizer"),
                             Triple("Equalizer & Bass Booster", "Atur karakter suara dan bass", "equalizer"),
                             Triple("Tata 3D Audio", "Atur efek ruang suara virtual", "spatial"),
-                            Triple("Sleep Timer", "Atur waktu musik berhenti otomatis", "timer")
+                            Triple("Sleep Timer", "Atur waktu musik berhenti otomatis", "timer"),
+                            Triple("Transisi lagu", "Fade-out dan fade-in antar lagu", "crossfade")
                         ).forEach { item ->
                             Row(
                                 Modifier.fillMaxWidth().clickable {
@@ -915,6 +943,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                                         "equalizer" -> showEqualizer = true
                                         "spatial" -> showSpatialAudio = true
                                         "timer" -> showSleepTimer = true
+                                        "crossfade" -> showCrossfade = true
                                     }
                                 }.padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
