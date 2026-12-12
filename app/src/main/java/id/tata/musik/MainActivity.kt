@@ -65,6 +65,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.palette.graphics.Palette
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -262,6 +267,29 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     fun artworkFor(track: Track): android.net.Uri? {
         return customArtworkUris[track.id.toString()]?.let { android.net.Uri.parse(it) } ?: track.albumArtUri
     }
+    var dynamicAlbumColorEnabled by remember { mutableStateOf(preferences.getBoolean("dynamic_album_color", true)) }
+    var albumDominantColor by remember { mutableStateOf<Color?>(null) }
+    LaunchedEffect(currentTrack?.id, customArtworkUris, dynamicAlbumColorEnabled) {
+        val artworkUri = currentTrack?.let { artworkFor(it) }
+        albumDominantColor = if (!dynamicAlbumColorEnabled || artworkUri == null) null else withContext(Dispatchers.IO) {
+            try {
+                val bitmap = context.contentResolver.openInputStream(artworkUri)?.use { stream ->
+                    val options = BitmapFactory.Options().apply { inSampleSize = 8 }
+                    BitmapFactory.decodeStream(stream, null, options)
+                }
+                if (bitmap == null) null else try {
+                    val palette = Palette.from(bitmap).generate()
+                    val swatch = palette.darkMutedSwatch ?: palette.mutedSwatch ?: palette.darkVibrantSwatch ?: palette.vibrantSwatch ?: palette.dominantSwatch
+                    swatch?.rgb?.let { Color(it) }
+                } finally {
+                    bitmap.recycle()
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    val dynamicPlayerSurface = albumDominantColor?.let { lerp(skinSurface, it, 0.38f) } ?: skinSurface
     val visibleTracks = remember(tracks, searchQuery, showFavorites, showRecent, showMostPlayed, playCounts, recentTrackIds, favorites, playlists, selectedPlaylist, selectedGroup, librarySection) {
         tracks.filter { track ->
             val matchesSearch = searchQuery.isBlank() ||
@@ -320,9 +348,9 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
     var selectedTheme by remember { mutableStateOf(preferences.getString("app_theme", "Gelap") ?: "Gelap") }
     val systemDarkTheme = isSystemInDarkTheme()
     val isLightTheme = selectedTheme == "Terang" || (selectedTheme == "Sistem" && !systemDarkTheme)
-    val textPrimary = if (isLightTheme) Color(0xFF17212B) else textPrimary
-    val textSecondary = if (isLightTheme) Color(0xFF526170) else textSecondary
-    val textMuted = if (isLightTheme) Color(0xFF718096) else textMuted
+    val textPrimary = if (isLightTheme) Color(0xFF17212B) else Color.White
+    val textSecondary = if (isLightTheme) Color(0xFF526170) else Color(0xFFB8C0B8)
+    val textMuted = if (isLightTheme) Color(0xFF718096) else Color(0xFF849084)
     val skinBackground = if (isLightTheme) Color(0xFFF3F6FA) else when (selectedSkin) { "Ocean Blue" -> Color(0xFF081521); "Graphite Gold" -> Color(0xFF171513); "Violet Pulse" -> Color(0xFF160F20); else -> Background }
     val skinSurface = if (isLightTheme) Color(0xFFFFFFFF) else when (selectedSkin) { "Ocean Blue" -> Color(0xFF132638); "Graphite Gold" -> Color(0xFF25211C); "Violet Pulse" -> Color(0xFF281B35); else -> SurfaceDark }
     val skinAccent = when (selectedSkin) { "Ocean Blue" -> Color(0xFF1686B5); "Graphite Gold" -> Color(0xFFB17B16); "Violet Pulse" -> Color(0xFF8051B5); else -> Accent }.let { if (!isLightTheme) when (selectedSkin) { "Ocean Blue" -> Color(0xFF55C8F5); "Graphite Gold" -> Color(0xFFE7BC68); "Violet Pulse" -> Color(0xFFC69BFF); else -> Accent } else it }
@@ -769,7 +797,7 @@ private fun HomeScreen(tracks: List<Track>, scanSummary: LibraryScanResult, play
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
-                    color = skinSurface
+                    color = dynamicPlayerSurface
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
