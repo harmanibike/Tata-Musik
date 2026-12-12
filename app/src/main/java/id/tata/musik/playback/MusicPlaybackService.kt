@@ -151,6 +151,7 @@ class MusicPlaybackService : MediaSessionService() {
             loudnessEnhancer = LoudnessEnhancer(audioSessionId)
             attachSpectrumVisualizer(audioSessionId)
             applyAudioEffects()
+            player?.currentMediaItem?.localConfiguration?.uri?.let { readAndApplyReplayGain(it) }
         } catch (_: Exception) {
             releaseAudioEffects()
         }
